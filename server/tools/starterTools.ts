@@ -162,7 +162,7 @@ export const openUrlTool: LiveToolDefinition = {
         await execAsync(`start "" "${check.url}"`, { timeout: 5000 });
       } else if (platform === 'darwin') {
         await execAsync(`open "${check.url}"`, { timeout: 5000 });
-      } else {
+      } else if (process.env.DISPLAY) {
         await execAsync(`xdg-open "${check.url}"`, { timeout: 5000 });
       }
 

@@ -130,6 +130,10 @@ async function resolveYouTubeVideos(query: string, count: number): Promise<YouTu
  */
 async function openUrl(url: string): Promise<void> {
   const platform = process.platform;
+  if (platform === 'linux' && !process.env.DISPLAY) {
+    console.log(`[play_youtube] Headless server — delegating URL open to browser client: ${url}`);
+    return;
+  }
 
   try {
     if (platform === 'win32') {
@@ -137,10 +141,13 @@ async function openUrl(url: string): Promise<void> {
     } else if (platform === 'darwin') {
       await execAsync(`open "${url}"`, { timeout: 5000 });
     } else {
-      // Linux
       await execAsync(`xdg-open "${url}"`, { timeout: 5000 });
     }
   } catch (err: any) {
+    if (platform === 'linux') {
+      console.warn(`[play_youtube] xdg-open unavailable (${err.message}); delegating to client.`);
+      return;
+    }
     throw new Error(`Failed to open URL: ${err.message}`);
   }
 }

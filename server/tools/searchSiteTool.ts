@@ -116,6 +116,9 @@ function normalizeSiteName(site: string): string {
  */
 async function openUrl(url: string): Promise<void> {
   const platform = process.platform;
+  if (platform === 'linux' && !process.env.DISPLAY) {
+    return;
+  }
 
   try {
     if (platform === 'win32') {
@@ -123,10 +126,10 @@ async function openUrl(url: string): Promise<void> {
     } else if (platform === 'darwin') {
       await execAsync(`open "${url}"`, { timeout: 5000 });
     } else {
-      // Linux
       await execAsync(`xdg-open "${url}"`, { timeout: 5000 });
     }
   } catch (err: any) {
+    if (platform === 'linux') return;
     throw new Error(`Failed to open URL: ${err.message}`);
   }
 }
