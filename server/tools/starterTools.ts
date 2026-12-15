@@ -163,7 +163,11 @@ export const openUrlTool: LiveToolDefinition = {
       } else if (platform === 'darwin') {
         await execAsync(`open "${check.url}"`, { timeout: 5000 });
       } else if (process.env.DISPLAY) {
-        await execAsync(`xdg-open "${check.url}"`, { timeout: 5000 });
+        try {
+          await execAsync(`xdg-open "${check.url}"`, { timeout: 5000 });
+        } catch {
+          // Headless Linux / no desktop browser: let client open the URL
+        }
       }
 
       return {
