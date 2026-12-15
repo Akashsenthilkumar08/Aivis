@@ -163,6 +163,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         (m) =>
           !m.noTokens &&
           !m.noKey &&
+          m.provider !== "OpenAI" &&
           m.provider !== "DeepSeek" &&
           m.provider !== "Amazon" &&
           m.provider !== "HuggingFace" &&
