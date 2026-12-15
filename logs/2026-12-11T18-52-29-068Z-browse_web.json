@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-11T18:52:29.069Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "search for online hackathons",
+    "max_steps": 15
+  },
+  "error": "LLM repeatedly failed to generate valid actions.",
+  "result": {
+    "ok": false,
+    "error": "LLM repeatedly failed to generate valid actions.",
+    "summary": "Browser agent failed to generate valid actions after multiple attempts."
+  }
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>📄 PDF Quiz Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+    <div class="container">
+        <h1>📄 PDF Quiz Generator</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, msg in messages %}
+                    <div class="flash {{ category }}">{{ msg }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('index') }}" method="post" enctype="multipart/form-data" class="upload-form">
+            <label for="pdf_file" class="file-label">Choose a PDF</label>
+            <input type="file" name="pdf_file" id="pdf_file" accept=".pdf" required />
+            <button type="submit" class="btn-primary">Generate Quiz</button>
+        </form>
+
+        {% if quiz %}
+        <section class="quiz-section">
+            <h2>🧩 Your Quiz</h2>
+            <form id="quizForm">
+                {% for q in quiz %}
+                <div class="question-card">
+                    <p class="question-text">{{ loop.index }}. {{ q.question }}</p>
+                    <input type="text" name="answer{{ loop.index }}" placeholder="Your answer..." class="answer-input" required />
+                    <details class="answer-reveal">
+                        <summary>Show answer</summary>
+                        <p class="answer-text">{{ q.answer }}</p>
+                    </details>
+                </div>
+                {% endfor %}
+                <button type="reset" class="btn-secondary">Clear</button>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+</body>
+</html>

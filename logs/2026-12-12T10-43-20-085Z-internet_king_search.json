@@ -1,0 +1,103 @@
+{
+  "timestamp": "2026-12-12T10:43:20.085Z",
+  "tool": "internet_king_search",
+  "args": {
+    "query": "யார் இறந்தார் சமீபத்திய செய்தி",
+    "mode": "deep",
+    "max_results": 10
+  },
+  "error": "Internet King found no reliable results.",
+  "result": {
+    "ok": false,
+    "error": "Internet King found no reliable results.",
+    "engineName": "Internet King",
+    "providers": [
+      {
+        "id": "brave",
+        "label": "Brave Search",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "exa",
+        "label": "Exa",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "serper",
+        "label": "Serper",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "searxng",
+        "label": "SearXNG",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "tavily",
+        "label": "Tavily Web",
+        "sourceType": "web",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 285,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "duckduckgo",
+        "label": "DuckDuckGo Web",
+        "sourceType": "web",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 280,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "wikipedia",
+        "label": "Wikipedia",
+        "sourceType": "encyclopedia",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 275,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "google_news",
+        "label": "Google News",
+        "sourceType": "news",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 272,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "hackernews",
+        "label": "Hacker News",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 266,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "reddit",
+        "label": "Reddit",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 262,
+        "error": "Action cancelled by user interruption."
+      }
+    ]
+  }
+}

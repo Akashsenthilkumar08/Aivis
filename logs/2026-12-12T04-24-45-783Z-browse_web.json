@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-12T04:24:45.789Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "Search Amazon for the best Christmas deals for iPhones.",
+    "start_url": "https://amazon.com",
+    "max_steps": 15
+  },
+  "error": "LLM repeatedly failed to generate valid actions.",
+  "result": {
+    "ok": false,
+    "error": "LLM repeatedly failed to generate valid actions.",
+    "summary": "Browser agent failed to generate valid actions after multiple attempts."
+  }
+}

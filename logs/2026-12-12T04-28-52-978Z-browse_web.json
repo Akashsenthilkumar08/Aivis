@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-12-12T04:28:52.978Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "open netflix and search for Stranger Things",
+    "start_url": "https://netflix.com",
+    "max_steps": 15
+  },
+  "error": "page.goto: Target page, context or browser has been closed",
+  "stack": "page.goto: Target page, context or browser has been closed\n    at BrowserSession.goto (E:\\my_chatbot-main\\my_chatbot-main\\server\\browser\\browserSession.ts:155:15)\n    at runBrowseGoal (E:\\my_chatbot-main\\my_chatbot-main\\server\\browser\\agentLoop.ts:558:19)\n    at executeWithFallback.goal.goal (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\browseWebTool.ts:205:26)\n    at executeWithFallback (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\fallbackChain.ts:177:26)\n    at Object.handler (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\browseWebTool.ts:200:31)\n    at async LiveToolRegistry.executeWithTimeout (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\registry.ts:178:22)"
+}

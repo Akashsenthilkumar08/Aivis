@@ -1,0 +1,14 @@
+{
+  "command": "node server.js",
+  "build_path": "E:/my_chatbot-main/my_chatbot-main",
+  "stack": "node20",
+  "memory": 1024,
+  "env_variables": {
+    "NODE_ENV": "production"
+  },
+  "scripts": {
+    "predeploy": "npm run build"
+  },
+  "catalyst_auth": false
+}
+

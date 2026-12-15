@@ -1,0 +1,7 @@
+node_modules/
+.venv/
+models/
+voice/
+*.mp4
+.git/
+node_modules/.cache/

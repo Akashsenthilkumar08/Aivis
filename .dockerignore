@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+models/
+voice/
+.git/
+.env
+*.mp4
+chrome-profile/

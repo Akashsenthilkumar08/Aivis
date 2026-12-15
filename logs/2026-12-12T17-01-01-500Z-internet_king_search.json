@@ -1,0 +1,102 @@
+{
+  "timestamp": "2026-12-12T17:01:01.500Z",
+  "tool": "internet_king_search",
+  "args": {
+    "query": "Roddy Theme Hrithik Roshan BGM movie details",
+    "mode": "deep",
+    "max_results": 10
+  },
+  "error": "Internet King found no reliable results.",
+  "result": {
+    "ok": false,
+    "error": "Internet King found no reliable results.",
+    "engineName": "Internet King",
+    "providers": [
+      {
+        "id": "brave",
+        "label": "Brave Search",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "exa",
+        "label": "Exa",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "serper",
+        "label": "Serper",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "searxng",
+        "label": "SearXNG",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "duckduckgo",
+        "label": "DuckDuckGo Web",
+        "sourceType": "web",
+        "status": "ok",
+        "count": 0,
+        "latencyMs": 210
+      },
+      {
+        "id": "tavily",
+        "label": "Tavily Web",
+        "sourceType": "web",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 549,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "wikipedia",
+        "label": "Wikipedia",
+        "sourceType": "encyclopedia",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 542,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "google_news",
+        "label": "Google News",
+        "sourceType": "news",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 536,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "hackernews",
+        "label": "Hacker News",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 530,
+        "error": "Action cancelled by user interruption."
+      },
+      {
+        "id": "reddit",
+        "label": "Reddit",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 525,
+        "error": "Action cancelled by user interruption."
+      }
+    ]
+  }
+}

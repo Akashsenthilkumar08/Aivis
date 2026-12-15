@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-11T19:04:27.497Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "search for 'higher models' on hugging face",
+    "start_url": "https://huggingface.co/",
+    "max_steps": 15
+  },
+  "error": "LLM repeatedly failed to generate valid actions.",
+  "result": {
+    "ok": false,
+    "error": "LLM repeatedly failed to generate valid actions.",
+    "summary": "Browser agent failed to generate valid actions after multiple attempts."
+  }
+}

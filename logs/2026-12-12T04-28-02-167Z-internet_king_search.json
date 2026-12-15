@@ -1,0 +1,102 @@
+{
+  "timestamp": "2026-12-12T04:28:02.168Z",
+  "tool": "internet_king_search",
+  "args": {
+    "query": "weather in Madurai",
+    "mode": "deep",
+    "max_results": 10
+  },
+  "error": "Internet King found no reliable results.",
+  "result": {
+    "ok": false,
+    "error": "Internet King found no reliable results.",
+    "engineName": "Internet King",
+    "providers": [
+      {
+        "id": "brave",
+        "label": "Brave Search",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "exa",
+        "label": "Exa",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "serper",
+        "label": "Serper",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "searxng",
+        "label": "SearXNG",
+        "sourceType": "web",
+        "status": "skipped",
+        "count": 0,
+        "latencyMs": 0
+      },
+      {
+        "id": "duckduckgo",
+        "label": "DuckDuckGo Web",
+        "sourceType": "web",
+        "status": "ok",
+        "count": 0,
+        "latencyMs": 5003
+      },
+      {
+        "id": "tavily",
+        "label": "Tavily Web",
+        "sourceType": "web",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 6015,
+        "error": "The operation was aborted due to timeout"
+      },
+      {
+        "id": "wikipedia",
+        "label": "Wikipedia",
+        "sourceType": "encyclopedia",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 6007,
+        "error": "The operation was aborted due to timeout"
+      },
+      {
+        "id": "google_news",
+        "label": "Google News",
+        "sourceType": "news",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 6002,
+        "error": "The operation was aborted due to timeout"
+      },
+      {
+        "id": "hackernews",
+        "label": "Hacker News",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 6005,
+        "error": "The operation was aborted due to timeout"
+      },
+      {
+        "id": "reddit",
+        "label": "Reddit",
+        "sourceType": "community",
+        "status": "failed",
+        "count": 0,
+        "latencyMs": 6017,
+        "error": "The operation was aborted due to timeout"
+      }
+    ]
+  }
+}

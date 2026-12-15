@@ -1,0 +1,75 @@
+[
+  {
+    "id": "llvm-vs-code-extensions.vscode-clangd",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "golang.go",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "googlecloudtools.cloudcode",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-toolsai.jupyter",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-toolsai.vscode-jupyter-cell-tags",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-toolsai.jupyter-keymap",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-toolsai.jupyter-renderers",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-toolsai.vscode-jupyter-slideshow",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "pyrefly.pyrefly",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-python.python",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "esbenp.prettier-vscode",
+    "enabled": true,
+    "installedAt": "2026-11-01T17:48:38.985Z"
+  },
+  {
+    "id": "ms-azuretools.vscode-docker",
+    "namespace": "ms-azuretools",
+    "name": "vscode-docker",
+    "version": "2.0.0",
+    "installedAt": "2026-11-01T17:48:38.989Z",
+    "enabled": true,
+    "downloadUrl": "https://open-vsx.org/api/ms-azuretools/vscode-docker/2.0.0/file/ms-azuretools.vscode-docker-2.0.0.vsix"
+  },
+  {
+    "id": "Google.geminicodeassist",
+    "namespace": "Google",
+    "name": "geminicodeassist",
+    "version": "2.107.0",
+    "installedAt": "2026-11-02T09:20:19.628Z",
+    "enabled": true,
+    "downloadUrl": null
+  }
+]

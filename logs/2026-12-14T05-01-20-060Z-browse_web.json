@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-14T05:01:20.060Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "find silicon valley buildathon hackathons",
+    "start_url": "https://devpost.com",
+    "max_steps": 15
+  },
+  "error": "LLM repeatedly failed to generate valid actions.",
+  "result": {
+    "ok": false,
+    "error": "LLM repeatedly failed to generate valid actions.",
+    "summary": "Browser agent failed to generate valid actions after multiple attempts."
+  }
+}

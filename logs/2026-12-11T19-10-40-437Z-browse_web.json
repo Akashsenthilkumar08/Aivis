@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-11T19:10:40.437Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "go to chatgpt and search for Information about tiger",
+    "start_url": "https://chatgpt.com",
+    "max_steps": 15
+  },
+  "error": "LLM repeatedly failed to generate valid actions.",
+  "result": {
+    "ok": false,
+    "error": "LLM repeatedly failed to generate valid actions.",
+    "summary": "Browser agent failed to generate valid actions after multiple attempts."
+  }
+}

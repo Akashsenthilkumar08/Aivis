@@ -1,0 +1,293 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@xterm/xterm/css/xterm.css";
+
+@font-face {
+  font-family: "Bricolage Fallback";
+  src: local("Segoe UI"), local("Arial");
+  size-adjust: 102%;
+  ascent-override: 96%;
+  descent-override: 24%;
+}
+
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Segoe UI"), local("Arial");
+  size-adjust: 100%;
+  ascent-override: 94%;
+  descent-override: 24%;
+}
+
+@font-face {
+  font-family: "Geist Mono Fallback";
+  src: local("Consolas"), local("Courier New");
+  size-adjust: 98%;
+}
+
+:root,
+[data-theme="dark"] {
+  --bg: #0b0d12;
+  --sidebar: #090b0f;
+  --surface: #141821;
+  --surface-2: #1a1f2b;
+  --surface-hover: #1a1f2b;
+  --border: #232937;
+  --border-strong: #384055;
+  --text: #e8ecf3;
+  --muted: #8a93a6;
+  --signal: #7cffb2;
+  --signal-ink: #04130c;
+  --accent: var(--signal);
+  --accent-hover: #64eda0;
+  --accent-contrast: var(--signal-ink);
+  --code-bg: #0f131b;
+  --shadow-input: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-popover: 0 4px 16px rgba(0, 0, 0, 0.36);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  --font-display: "Bricolage Grotesque", "Bricolage Fallback", system-ui, -apple-system, sans-serif;
+  --font-sans: "Geist", "Geist Fallback", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-display);
+  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="light"] {
+  --bg: #f6f7f4;
+  --sidebar: #eef0ec;
+  --surface: #ffffff;
+  --surface-2: #f0f2ee;
+  --surface-hover: #f0f2ee;
+  --border: #dde1da;
+  --border-strong: #bcc3b8;
+  --text: #12151b;
+  --muted: #667085;
+  --signal: #12c27a;
+  --signal-ink: #03150c;
+  --accent: var(--signal);
+  --accent-hover: #0fb06e;
+  --accent-contrast: var(--signal-ink);
+  --code-bg: #f0f2ee;
+  --shadow-input: 0 1px 2px rgba(18, 21, 27, 0.05);
+  --shadow-popover: 0 4px 16px rgba(18, 21, 27, 0.08);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Prevent scroll chaining / rubber-band shake across scroll containers */
+* {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+img,
+svg,
+button {
+  -webkit-user-drag: none;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Composer input box & sidebar search: show focus on container only */
+.input-box {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.input-box:focus-within {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal) 24%, transparent);
+}
+
+.input-box textarea,
+.input-box textarea:focus,
+.input-box textarea:focus-visible,
+.sidebar-search-input,
+.sidebar-search-input:focus,
+.sidebar-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+}
+
+/* Display greeting & headings (Bricolage Grotesque) */
+.font-serif-display,
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@theme inline {
+  --animate-shine: shine var(--duration, 14s) infinite linear;
+}
+
+@keyframes shine {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+.shine-border-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--border-radius, 8px);
+  padding: var(--border-width, 1.5px);
+  background-image: var(--background-radial-gradient);
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  will-change: background-position;
+  animation: shine var(--duration, 14s) infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shine-border-ring::before {
+    animation: none;
+  }
+}
+
+/* KaTeX math rendering (Ink & Signal light & dark themes) */
+.katex {
+  color: inherit;
+  font-size: 1.05em;
+}
+
+.katex-display {
+  margin: 0.25rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+  padding: 0.25rem 0;
+}
+
+.katex-display > .katex {
+  display: inline-block;
+  text-align: initial;
+}
+
+/* Slim Code Block (ChatGPT-style, Ink & Signal tokens) */
+.code-block-card {
+  border: 1px solid transparent;
+}
+
+[data-theme="dark"] .code-block-card {
+  border-color: var(--border);
+}
+
+.code-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.code-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+.code-scroll pre.shiki,
+.code-scroll pre {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.code-scroll .shiki span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style, normal);
+}
+
+[data-theme="dark"] .code-scroll .shiki span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style, normal);
+}

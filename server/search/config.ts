@@ -1,0 +1,14 @@
+export const SEARCH_ENGINE_NAME = 'Internet King';
+
+export const SEARCH_LIMITS = {
+  DEFAULT_PROVIDER_TIMEOUT_MS: 6000,
+  PAGE_FETCH_TIMEOUT_MS: 5500,
+  TOTAL_SEARCH_TIMEOUT_MS: 25000,
+  MAX_PAGES_TO_READ: 5,
+  MAX_PAGE_BYTES: 350_000,
+  DEFAULT_TOP_RESULTS: 10,
+  MAX_PER_DOMAIN: 2,
+  QUERY_CACHE_TTL_MS: 15 * 60 * 1000,
+  PAGE_CACHE_TTL_MS: 60 * 60 * 1000,
+  USER_AGENT: 'AivisInternetKing/1.0 (+https://localhost:9000; research-assistant)',
+} as const;

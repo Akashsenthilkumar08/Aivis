@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-12-11T18:41:24.167Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "open devpost website",
+    "start_url": "devpost.com",
+    "max_steps": 15
+  },
+  "error": "page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n\u001b[2m  - navigating to \"devpost.com\", waiting until \"domcontentloaded\"\u001b[22m\n",
+  "stack": "page.goto: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n\u001b[2m  - navigating to \"devpost.com\", waiting until \"domcontentloaded\"\u001b[22m\n\n    at BrowserSession.goto (E:\\my_chatbot-main\\my_chatbot-main\\server\\browser\\browserSession.ts:153:15)\n    at runBrowseGoal (E:\\my_chatbot-main\\my_chatbot-main\\server\\browser\\agentLoop.ts:558:19)\n    at executeWithFallback.goal.goal (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\browseWebTool.ts:202:26)\n    at executeWithFallback (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\fallbackChain.ts:177:26)\n    at Object.handler (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\browseWebTool.ts:197:31)\n    at async LiveToolRegistry.executeWithTimeout (E:\\my_chatbot-main\\my_chatbot-main\\server\\tools\\registry.ts:178:22)"
+}

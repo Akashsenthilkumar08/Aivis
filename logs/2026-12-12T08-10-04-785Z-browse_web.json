@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-12T08:10:04.786Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "search mobile phone in wikipedia'",
+    "start_url": "https://www.google.com",
+    "max_steps": 10
+  },
+  "error": "Input field not found: [4]",
+  "result": {
+    "ok": false,
+    "error": "Input field not found: [4]",
+    "summary": "Stopped: action failed — Input field not found: [4]"
+  }
+}

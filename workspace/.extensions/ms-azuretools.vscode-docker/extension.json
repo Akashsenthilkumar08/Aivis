@@ -1,0 +1,9 @@
+{
+  "id": "ms-azuretools.vscode-docker",
+  "namespace": "ms-azuretools",
+  "name": "vscode-docker",
+  "version": "2.0.0",
+  "installedAt": "2026-11-01T17:48:38.989Z",
+  "enabled": true,
+  "downloadUrl": "https://open-vsx.org/api/ms-azuretools/vscode-docker/2.0.0/file/ms-azuretools.vscode-docker-2.0.0.vsix"
+}

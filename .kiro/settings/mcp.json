@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "lottiefiles-creator": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@lottiefiles/mcp-server-lottie-creator"
+      ],
+      "env": {},
+      "disabled": false,
+      "description": "LottieFiles Creator MCP - Generate and use Lottie animations"
+    }
+  }
+}

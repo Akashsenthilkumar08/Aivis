@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-13T14:06:04.800Z",
+  "tool": "browse_web",
+  "args": {
+    "goal": "search google for wikipedia",
+    "start_url": "https://google.com",
+    "max_steps": 15
+  },
+  "error": "type failed: locator.clear: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]\nCall log:\n\u001b[2m  - waiting for locator('role=button[name=\"Search by voice\"]').first()\u001b[22m\n\u001b[2m    - locator resolved to <div data-hp=\"1\" tabindex=\"0\" role=\"button\" class=\"fzj3ad\" jsname=\"F7uqIe\" jscontroller=\"unV4T\" aria-label=\"Search by voice\" data-ved=\"2ahUKEwid1LPnxtCYAxVlrlYBHXi8HZAQvs8DegQIARAE\" jsaction=\"h5M12e;rcuQ6b:npT2md;KHxBOb:EANhx;HINvVc:OUwavc;hATt5e:AkD3se;CQJmec:efDZmf\">…</div>\u001b[22m\n\u001b[2m    - fill(\"\")\u001b[22m\n\u001b[2m  - attempting fill action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and editable\u001b[22m\n",
+  "result": {
+    "ok": false,
+    "error": "type failed: locator.clear: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]\nCall log:\n\u001b[2m  - waiting for locator('role=button[name=\"Search by voice\"]').first()\u001b[22m\n\u001b[2m    - locator resolved to <div data-hp=\"1\" tabindex=\"0\" role=\"button\" class=\"fzj3ad\" jsname=\"F7uqIe\" jscontroller=\"unV4T\" aria-label=\"Search by voice\" data-ved=\"2ahUKEwid1LPnxtCYAxVlrlYBHXi8HZAQvs8DegQIARAE\" jsaction=\"h5M12e;rcuQ6b:npT2md;KHxBOb:EANhx;HINvVc:OUwavc;hATt5e:AkD3se;CQJmec:efDZmf\">…</div>\u001b[22m\n\u001b[2m    - fill(\"\")\u001b[22m\n\u001b[2m  - attempting fill action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and editable\u001b[22m\n",
+    "summary": "Stopped: action failed — type failed: locator.clear: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]\nCall log:\n\u001b[2m  - waiting for locator('role=button[name=\"Search by voice\"]').first()\u001b[22m\n\u001b[2m    - locator resolved to <div data-hp=\"1\" tabindex=\"0\" role=\"button\" class=\"fzj3ad\" jsname=\"F7uqIe\" jscontroller=\"unV4T\" aria-label=\"Search by voice\" data-ved=\"2ahUKEwid1LPnxtCYAxVlrlYBHXi8HZAQvs8DegQIARAE\" jsaction=\"h5M12e;rcuQ6b:npT2md;KHxBOb:EANhx;HINvVc:OUwavc;hATt5e:AkD3se;CQJmec:efDZmf\">…</div>\u001b[22m\n\u001b[2m    - fill(\"\")\u001b[22m\n\u001b[2m  - attempting fill action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and editable\u001b[22m\n"
+  }
+}

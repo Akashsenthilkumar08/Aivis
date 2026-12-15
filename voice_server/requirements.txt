@@ -1,0 +1,10 @@
+pipecat-ai[websocket,silero,openai]==0.0.68
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+python-dotenv==1.1.0
+faster-whisper==1.1.1
+huggingface_hub==0.30.2
+kokoro-onnx==0.4.7
+soundfile==0.13.1
+numpy==2.2.4
+httpx==0.28.1
