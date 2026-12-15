@@ -9,8 +9,8 @@ coverage/
 .usage-store.json
 models/
 voice_server/.venv/
-.venv/
-voice/
+/.venv/
+/voice/
 *.mp4
 !public/gemini_generated_video_*.mp4
 server.js
