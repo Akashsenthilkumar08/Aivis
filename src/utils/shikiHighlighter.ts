@@ -1,23 +1,23 @@
-import { createHighlighter, type Highlighter } from 'shiki';
-
-const PRELOADED_LANGS = [
-  'python',
-  'javascript',
-  'typescript',
-  'html',
-  'css',
-  'jsx',
-  'tsx',
-  'java',
-  'c',
-  'cpp',
-  'json',
-  'bash',
-  'sql',
-  'rust',
-  'go',
-  'markdown',
-] as const;
+import { createHighlighterCore, type HighlighterCore } from 'shiki/core';
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import githubLight from 'shiki/themes/github-light.mjs';
+import githubDark from 'shiki/themes/github-dark.mjs';
+import python from 'shiki/langs/python.mjs';
+import javascript from 'shiki/langs/javascript.mjs';
+import typescript from 'shiki/langs/typescript.mjs';
+import html from 'shiki/langs/html.mjs';
+import css from 'shiki/langs/css.mjs';
+import jsx from 'shiki/langs/jsx.mjs';
+import tsx from 'shiki/langs/tsx.mjs';
+import java from 'shiki/langs/java.mjs';
+import c from 'shiki/langs/c.mjs';
+import cpp from 'shiki/langs/cpp.mjs';
+import json from 'shiki/langs/json.mjs';
+import bash from 'shiki/langs/bash.mjs';
+import sql from 'shiki/langs/sql.mjs';
+import rust from 'shiki/langs/rust.mjs';
+import go from 'shiki/langs/go.mjs';
+import markdown from 'shiki/langs/markdown.mjs';
 
 const LANG_ALIASES: Record<string, string> = {
   py: 'python',
@@ -34,13 +34,14 @@ const LANG_ALIASES: Record<string, string> = {
   yml: 'yaml',
 };
 
-let highlighterPromise: Promise<Highlighter> | null = null;
+let highlighterPromise: Promise<HighlighterCore> | null = null;
 
-function getHighlighter(): Promise<Highlighter> {
+function getHighlighter(): Promise<HighlighterCore> {
   if (!highlighterPromise) {
-    highlighterPromise = createHighlighter({
-      themes: ['github-light', 'github-dark'],
-      langs: [...PRELOADED_LANGS],
+    highlighterPromise = createHighlighterCore({
+      themes: [githubLight, githubDark],
+      langs: [python, javascript, typescript, html, css, jsx, tsx, java, c, cpp, json, bash, sql, rust, go, markdown],
+      engine: createJavaScriptRegexEngine(),
     });
   }
   return highlighterPromise;
@@ -88,11 +89,7 @@ export async function highlightCodeToHtml(code: string, lang: string): Promise<s
     const highlighter = await getHighlighter();
     const loadedLangs = highlighter.getLoadedLanguages();
     if (!loadedLangs.includes(normalized)) {
-      try {
-        await highlighter.loadLanguage(normalized as any);
-      } catch {
-        return null;
-      }
+      return null;
     }
 
     return highlighter.codeToHtml(code, {
