@@ -747,6 +747,16 @@ export const LiveUI: React.FC<LiveUIProps> = ({ isOpen, history = [], onClose })
           onToolStatus: (evt) => {
             if (!mountedRef.current) return;
             handleToolStatusEvent(evt);
+            if (
+              (evt.tool === 'play_youtube' || evt.tool === 'open_url' || evt.tool === 'search_site') &&
+              evt.status === 'success'
+            ) {
+              const targetUrl =
+                (evt.result as any)?.untrustedToolData?.url || (evt.result as any)?.url;
+              if (typeof targetUrl === 'string' && /^https?:\/\//i.test(targetUrl)) {
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+              }
+            }
             // Clear browser progress bar when browse_web tool finishes
             if (evt.tool === 'browse_web' && (evt.status === 'success' || evt.status === 'failed' || evt.status === 'cancelled')) {
               setBrowserProgress(null);
@@ -1847,9 +1857,29 @@ export const LiveUI: React.FC<LiveUIProps> = ({ isOpen, history = [], onClose })
                                 );
                               })()
                           : (
-                            <pre className="mt-2 max-h-28 overflow-auto rounded-lg bg-[var(--surface)] p-2 font-mono text-[11px] text-[var(--text)]">
-                              {JSON.stringify(item.result, null, 2)}
-                            </pre>
+                            <div className="mt-2 space-y-2">
+                              {(() => {
+                                const targetUrl =
+                                  (item.result as any)?.untrustedToolData?.url ||
+                                  (item.result as any)?.url;
+                                if (typeof targetUrl === 'string' && /^https?:\/\//i.test(targetUrl)) {
+                                  return (
+                                    <a
+                                      href={targetUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--signal)] text-[var(--signal-ink)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity"
+                                    >
+                                      <span>Open / Watch ↗</span>
+                                    </a>
+                                  );
+                                }
+                                return null;
+                              })()}
+                              <pre className="max-h-28 overflow-auto rounded-lg bg-[var(--surface)] p-2 font-mono text-[11px] text-[var(--text)]">
+                                {JSON.stringify(item.result, null, 2)}
+                              </pre>
+                            </div>
                           )
                       )}
 
