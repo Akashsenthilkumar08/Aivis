@@ -318,6 +318,7 @@ export function Example() {
             activeSessionId={activeSessionId}
             setActiveSessionId={setActiveSessionId}
             onNewSession={handleNewSession}
+            user={user}
           />
         )}
 

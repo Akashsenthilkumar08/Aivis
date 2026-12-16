@@ -164,6 +164,7 @@ interface MultiAgentChatProps {
   activeSessionId?: string;
   setActiveSessionId?: (id: string) => void;
   onNewSession?: () => void;
+  user?: { name: string; email: string } | null;
 }
 
 function buildActiveSearchSteps(userPrompt: string): WebSearchStep[] {
@@ -252,6 +253,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
   setSessions: propSetSessions,
   activeSessionId: propActiveSessionId,
   setActiveSessionId: propSetActiveSessionId,
+  user,
 }) => {
   // useChatRuntime available for future assistant-ui integration
   // const runtime = useChatRuntime();
@@ -1821,7 +1823,16 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
   const getTimeGreeting = () => {
     const hr = new Date().getHours();
     const part = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-    return `${part}, Akash`;
+    const rawName = user?.name?.trim();
+    const emailName = user?.email
+      ? user.email
+          .split('@')[0]
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase())
+          .trim()
+      : '';
+    const displayName = rawName || emailName;
+    return displayName ? `${part}, ${displayName}` : part;
   };
 
   const [shareOpen, setShareOpen] = useState(false);
