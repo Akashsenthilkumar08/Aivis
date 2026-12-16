@@ -1846,7 +1846,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         <div className="relative flex flex-1 flex-col items-center justify-center px-4 sm:px-5 pb-16 overflow-y-auto">
           <WelcomeCanvas />
           <div className="relative z-10 w-full max-w-[720px] mx-auto flex flex-col items-center text-center">
-            <h1 className="font-display text-[32px] sm:text-[36px] font-medium tracking-[-0.02em] text-[var(--text)] mb-2">
+            <h1 className="font-display text-[26px] sm:text-[36px] font-medium tracking-[-0.02em] text-[var(--text)] mb-2">
               {getTimeGreeting()}
             </h1>
             <p className="text-[15px] text-[var(--muted)] mb-7">

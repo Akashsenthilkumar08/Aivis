@@ -473,7 +473,7 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
           )}
           <ComposerAttachments attachments={attachments} onRemove={removeAttachment} />
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
             {!isExpanded && (
               <button
                 type="button"
@@ -497,13 +497,13 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               aria-label="Message input"
-              className={`w-full flex-1 min-w-0 resize-none bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--muted)] border-0 outline-none shadow-none max-h-48 overflow-y-auto transition-[min-height,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                isExpanded ? "min-h-[44px] leading-relaxed" : "h-[24px] min-h-[24px] leading-[24px] py-0 overflow-hidden"
+              className={`min-w-0 flex-1 resize-none bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--muted)] border-0 outline-none shadow-none max-h-48 overflow-y-auto transition-[min-height,padding] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isExpanded ? "w-full min-h-[44px] leading-relaxed" : "h-[24px] min-h-[24px] leading-[24px] py-0 overflow-hidden"
               }`}
             />
 
             {!isExpanded && (
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex w-full sm:w-auto shrink-0 items-center justify-between sm:justify-end gap-1 pt-1 sm:pt-0 border-t border-[var(--border)]/60 sm:border-t-0">
                 <ModelSelector
                   models={models}
                   selectedModelId={selectedModel}

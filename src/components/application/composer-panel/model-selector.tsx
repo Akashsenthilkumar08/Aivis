@@ -735,7 +735,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`Select model: ${displayLabel}`}
-        className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)] text-[12.5px] font-medium text-[var(--text)] transition-colors duration-150 cursor-pointer max-w-[190px]"
+        className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)] text-[12.5px] font-medium text-[var(--text)] transition-colors duration-150 cursor-pointer max-w-[136px] sm:max-w-[190px]"
       >
         <span className="truncate">{displayLabel}</span>
         <ChevronDown
