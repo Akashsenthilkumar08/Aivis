@@ -198,8 +198,8 @@ void main() {
   vec3 eL = orient(normalize(vec3(-0.32, 0.08, 1.0)), look);
   vec3 eR = orient(normalize(vec3(0.32, 0.08, 1.0)), look);
 
-  float halfH = mix(0.128, 0.012, u_blink);
-  float rad = mix(0.054, 0.062, u_blink);
+  float halfH = mix(0.095, 0.010, u_blink);
+  float rad = mix(0.044, 0.050, u_blink);
   float eyes = max(
     eyeMask(n, eL, right, up, halfH, rad),
     eyeMask(n, eR, right, up, halfH, rad)
@@ -719,20 +719,20 @@ export function LiveOrb({
             className="absolute rounded-full"
             style={{
               backgroundColor: resolved.eye,
-              width: "13%",
-              height: "28%",
-              left: "31%",
-              top: "34%",
+              width: "10%",
+              height: "21%",
+              left: "32.5%",
+              top: "37.5%",
             }}
           />
           <span
             className="absolute rounded-full"
             style={{
               backgroundColor: resolved.eye,
-              width: "13%",
-              height: "28%",
-              left: "56%",
-              top: "34%",
+              width: "10%",
+              height: "21%",
+              left: "57.5%",
+              top: "37.5%",
             }}
           />
         </div>
