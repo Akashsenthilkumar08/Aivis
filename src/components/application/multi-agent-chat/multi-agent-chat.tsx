@@ -69,6 +69,7 @@ import {
 } from '../../../types/research';
 import { ComposerPanel, PermissionMode, ReasoningEffort } from '../composer-panel/composer-panel';
 import { MODEL_STORAGE_KEY, recordRecentModelId } from '../composer-panel/model-selector';
+import { callBrowserOllamaChat } from '../../../lib/localOllama';
 import type { ModelInfo, UsageTier, UsageTierStatus } from '../../../types/models';
 import { ChapterScrubber, type Chapter } from '../../ui/chapter-scrubber';
 import { WelcomeCanvas } from '../welcome-canvas';
@@ -1551,6 +1552,47 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
       setNotchActive(false);
       if (err.name !== 'AbortError') {
         console.error('Chat error:', err);
+
+        // If the cloud backend is unreachable (offline / "Failed to fetch"),
+        // automatically fall back to local Ollama directly from the browser.
+        const isNetworkError =
+          /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''));
+        if (autoFallbackLocal && isNetworkError && !options?.fallbackNote) {
+          try {
+            const history = updatedMessages
+              .filter((m) => m.role === 'user' || m.role === 'agent')
+              .slice(-16)
+              .map((m) => ({
+                role: (m.role === 'agent' ? 'assistant' : 'user') as 'user' | 'assistant',
+                content: m.content,
+              }));
+            const localReply = await callBrowserOllamaChat(history);
+            const offlineMsg: ChatMessage = {
+              id: `ai_${Date.now()}`,
+              role: 'agent',
+              agentId: 'ai',
+              agentName: 'AI Assistant',
+              agentRole: 'Offline Local',
+              content: localReply.content,
+              modelUsed: localReply.model,
+              modelId: localReply.model,
+              fallbackNote: `Answered offline by local Ollama (${localReply.model}) because the cloud server was unreachable.`,
+              timestamp: Date.now(),
+            };
+            activeResearchTreeRef.current = null;
+            activeRunSessionRef.current = null;
+            setActiveResearchTree(null);
+            updateTargetSession((s) => ({
+              ...s,
+              messages: [...updatedMessages, offlineMsg],
+              updatedAt: Date.now(),
+            }));
+            return;
+          } catch (ollamaErr) {
+            console.warn('Browser local Ollama fallback unavailable:', ollamaErr);
+          }
+        }
+
         const latestTree = activeResearchTreeRef.current;
         if (latestTree) {
           const updatedNodes = { ...latestTree.nodes };

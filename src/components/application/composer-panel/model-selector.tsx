@@ -562,8 +562,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           {ollamaAvailable && localModels.length > 0 ? (
             localModels.map((m, i) => renderModelRow(m, 1 + recentModels.length + i))
           ) : (
-            <div className="px-3 py-2 rounded-[var(--radius-sm)] text-[12px] text-[var(--muted)] opacity-65 select-none">
-              Start Ollama, then run: <code className="font-mono-code">ollama pull llama3.2:1b</code>
+            <div className="px-3 py-2 rounded-[var(--radius-sm)] text-[12px] text-[var(--muted)] opacity-70 select-none leading-relaxed">
+              On Render cloud, local Ollama runs on your PC. Start Ollama with{' '}
+              <code className="font-mono-code">ollama pull llama3.2:1b</code> (and{' '}
+              <code className="font-mono-code">OLLAMA_ORIGINS=*</code>) for offline fallback.
             </div>
           )}
 
