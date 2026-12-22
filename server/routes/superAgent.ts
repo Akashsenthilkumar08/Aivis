@@ -49,6 +49,73 @@ const BLOCKED_TERMS = [
 ];
 
 let emergencyStopped = false;
+let cachedWorkingModel: string | null = null;
+let cachedDiscoveredModels: { models: string[]; fetchedAt: number } | null = null;
+
+const PER_CALL_TIMEOUT_MS = 10_000;
+const LIST_TIMEOUT_MS = 6_000;
+const TOTAL_BUDGET_MS = 22_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    }),
+  ]);
+}
+
+function isModelNotFound(err: any): boolean {
+  const msg = String(err?.message || '').toLowerCase();
+  return msg.includes('404') || msg.includes('not_found') || msg.includes('not found') || msg.includes('no longer available');
+}
+
+function isAuthError(err: any): boolean {
+  const msg = String(err?.message || '').toLowerCase();
+  return msg.includes('401') || msg.includes('403') || msg.includes('api_key_invalid') || msg.includes('permission_denied');
+}
+
+async function discoverGeminiModels(ai: GoogleGenAI, exclude: string[]): Promise<string[]> {
+  if (cachedDiscoveredModels && Date.now() - cachedDiscoveredModels.fetchedAt < 10 * 60_000) {
+    return cachedDiscoveredModels.models.filter((n) => !exclude.includes(n));
+  }
+  const listPromise = (async () => {
+    const listResp = await ai.models.list();
+    const found: string[] = [];
+    let count = 0;
+    for await (const m of listResp) {
+      if (++count > 80) break;
+      const name = (m?.name || '').replace(/^models\//, '');
+      const methods: string[] = Array.isArray((m as any)?.supportedActions)
+        ? (m as any).supportedActions
+        : [];
+      if (
+        name.startsWith('gemini') &&
+        !name.includes('embedding') &&
+        !name.includes('imagen') &&
+        !name.includes('veo') &&
+        !name.includes('tts') &&
+        !name.includes('audio') &&
+        !name.includes('live') &&
+        (methods.length === 0 || methods.includes('generateContent'))
+      ) {
+        found.push(name);
+      }
+    }
+    found.sort((a, b) => {
+      const score = (n: string) =>
+        (n.includes('flash-lite') ? 0 : n.includes('flash') ? 1 : 2) +
+        (n.includes('preview') || n.includes('exp') ? 3 : 0);
+      return score(a) - score(b);
+    });
+    return found;
+  })();
+
+  const models = await withTimeout(listPromise, LIST_TIMEOUT_MS, 'Gemini models.list');
+  cachedDiscoveredModels = { models, fetchedAt: Date.now() };
+  return models.filter((n) => !exclude.includes(n));
+}
 
 function routeGoal(goal: string, maxAgents = 5) {
   const lower = goal.toLowerCase();
@@ -64,7 +131,7 @@ router.get('/status', (_req: IsolatedRequest, res: Response) => {
   return res.json({
     app: 'AIVIS Universal Super-Agent',
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    geminiModel: process.env.GEMINI_AGENT_MODEL?.trim() || 'gemini-3.5-flash-lite',
+    geminiModel: cachedWorkingModel || process.env.GEMINI_AGENT_MODEL?.trim() || 'gemini-3.5-flash-lite',
     specialistCount: SPECIALISTS.length,
     emergencyStopped,
   });
@@ -91,6 +158,7 @@ router.post('/emergency-stop', (req: IsolatedRequest, res: Response) => {
 });
 
 router.post('/execute', async (req: IsolatedRequest, res: Response) => {
+  try {
   const goal = typeof req.body?.goal === 'string' ? req.body.goal.trim() : '';
   const dryRun = Boolean(req.body?.dryRun);
   if (!goal) return res.status(400).json({ error: 'Goal is required.' });
@@ -143,76 +211,74 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
         .map((c) => c.name)
         .join(', ')}.\n\nUser Goal: ${goal}\n\nProvide a concise, structured execution plan and deliverable breakdown grouped by specialist.`;
 
+      const deadline = Date.now() + TOTAL_BUDGET_MS;
       const candidates = Array.from(
         new Set(
           [
+            cachedWorkingModel,
             process.env.GEMINI_AGENT_MODEL?.trim(),
             'gemini-3.5-flash-lite',
             'gemini-3.8-flash',
             'gemini-2.5-flash-lite',
-            'gemini-2.5-flash',
           ].filter(Boolean) as string[]
         )
       );
 
       let lastErr: any = null;
       let generated = '';
+      let sawOnlyNotFound = true;
 
       for (const model of candidates) {
+        const remaining = deadline - Date.now();
+        if (remaining < 1500) break;
         try {
-          const response = await ai.models.generateContent({ model, contents: prompt });
+          const response = await withTimeout(
+            ai.models.generateContent({ model, contents: prompt }),
+            Math.min(PER_CALL_TIMEOUT_MS, remaining),
+            `Gemini (${model})`
+          );
           const text = typeof response?.text === 'string' ? response.text.trim() : '';
           if (text) {
             generated = text;
             usedModel = model;
+            cachedWorkingModel = model;
             break;
           }
         } catch (modelErr: any) {
           lastErr = modelErr;
+          if (isAuthError(modelErr)) {
+            sawOnlyNotFound = false;
+            break;
+          }
+          if (!isModelNotFound(modelErr)) {
+            sawOnlyNotFound = false;
+          }
         }
       }
 
-      // Dynamic fallback: discover an available Gemini model from the API key if hardcoded names are retired
-      if (!generated) {
+      // Dynamic fallback: discover an available Gemini model from the API key (bounded by time budget)
+      if (!generated && sawOnlyNotFound && deadline - Date.now() > 4000) {
         try {
-          const listResp = await ai.models.list();
-          const discovered: string[] = [];
-          for await (const m of listResp) {
-            const name = (m?.name || '').replace(/^models\//, '');
-            const methods: string[] = Array.isArray((m as any)?.supportedActions)
-              ? (m as any).supportedActions
-              : [];
-            if (
-              name.startsWith('gemini') &&
-              !name.includes('embedding') &&
-              !name.includes('imagen') &&
-              !name.includes('veo') &&
-              !name.includes('tts') &&
-              !name.includes('audio') &&
-              !candidates.includes(name) &&
-              (methods.length === 0 || methods.includes('generateContent'))
-            ) {
-              discovered.push(name);
-            }
-          }
-          // Prefer flash-lite / flash models
-          discovered.sort((a, b) => {
-            const score = (n: string) =>
-              (n.includes('flash-lite') ? 0 : n.includes('flash') ? 1 : 2) +
-              (n.includes('preview') || n.includes('exp') ? 3 : 0);
-            return score(a) - score(b);
-          });
-          for (const model of discovered.slice(0, 4)) {
+          const discovered = await discoverGeminiModels(ai, candidates);
+          for (const model of discovered.slice(0, 2)) {
+            const remaining = deadline - Date.now();
+            if (remaining < 1500) break;
             try {
-              const response = await ai.models.generateContent({ model, contents: prompt });
+              const response = await withTimeout(
+                ai.models.generateContent({ model, contents: prompt }),
+                Math.min(PER_CALL_TIMEOUT_MS, remaining),
+                `Gemini (${model})`
+              );
               const text = typeof response?.text === 'string' ? response.text.trim() : '';
               if (text) {
                 generated = text;
                 usedModel = model;
+                cachedWorkingModel = model;
                 break;
               }
             } catch (modelErr: any) {
               lastErr = modelErr;
+              if (isAuthError(modelErr)) break;
             }
           }
         } catch {
@@ -226,6 +292,7 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
         throw lastErr;
       }
     } catch (err: any) {
+      console.warn('[SuperAgent] Gemini call failed:', err?.message || err);
       summary = `Orchestration plan ready (${chosen.map((c) => c.name).join(', ')}). Gemini call returned: ${err?.message || 'error'}`;
     }
   } else {
@@ -241,19 +308,23 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
     });
   }
 
-  db.prepare(
-    'INSERT INTO agent_tasks (id, user_id, title, service, dry_run, status, steps_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(
-    taskId,
-    req.userId,
-    goal.slice(0, 120),
-    chosen.map((c) => c.id).join(', '),
-    0,
-    'completed',
-    JSON.stringify(results),
-    now,
-    now
-  );
+  try {
+    db.prepare(
+      'INSERT INTO agent_tasks (id, user_id, title, service, dry_run, status, steps_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(
+      taskId,
+      req.userId,
+      goal.slice(0, 120),
+      chosen.map((c) => c.id).join(', '),
+      0,
+      'completed',
+      JSON.stringify(results),
+      now,
+      now
+    );
+  } catch (dbErr: any) {
+    console.warn('[SuperAgent] Failed to log agent task:', dbErr?.message || dbErr);
+  }
 
   return res.json({
     taskId,
@@ -264,6 +335,10 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
     plannedAgents: chosen.map((c) => ({ id: c.id, name: c.name, domain: c.domain })),
     results,
   });
+  } catch (err: any) {
+    console.error('[SuperAgent] Execute error:', err?.message || err);
+    return res.status(500).json({ error: err?.message || 'Super-Agent execution failed.' });
+  }
 });
 
 export default router;

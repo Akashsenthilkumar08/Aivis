@@ -23,6 +23,7 @@ interface OrchestrationResult {
   taskId?: string;
   status: string;
   goal: string;
+  model?: string | null;
   summary?: string;
   error?: string;
   plannedAgents?: Array<{ id: string; name: string; domain: string }>;
@@ -35,7 +36,7 @@ export const SuperAgentPage: React.FC = () => {
   const [running, setRunning] = useState(false);
   const [emergencyStopped, setEmergencyStopped] = useState(false);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
-  const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
+  const [geminiModel, setGeminiModel] = useState("gemini-3.5-flash-lite");
   const [result, setResult] = useState<OrchestrationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +62,7 @@ export const SuperAgentPage: React.FC = () => {
         authFetch("/api/superagent/specialists"),
       ]);
       setGeminiConfigured(Boolean(statusRes.geminiConfigured));
-      setGeminiModel(statusRes.geminiModel || "gemini-2.5-flash");
+      setGeminiModel(statusRes.geminiModel || "gemini-3.5-flash-lite");
       setEmergencyStopped(Boolean(statusRes.emergencyStopped));
       setSpecialists(specRes.specialists || []);
     } catch (err: any) {
@@ -85,6 +86,7 @@ export const SuperAgentPage: React.FC = () => {
         body: JSON.stringify({ goal: goal.trim(), dryRun }),
       });
       setResult(data);
+      if (data?.model) setGeminiModel(data.model);
     } catch (err: any) {
       setError(err?.message || "Execution failed.");
     } finally {
