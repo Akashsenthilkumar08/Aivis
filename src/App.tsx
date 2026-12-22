@@ -79,14 +79,19 @@ export function Example() {
   }, []);
 
   // Keep React auth state synced with Supabase Auth (handles Google OAuth redirects & token refreshes)
+  // IMPORTANT: Never wipe a valid local/social JWT session just because Supabase fires INITIAL_SESSION with null.
   useEffect(() => {
     if (!isSupabaseFrontendConfigured || !supabase) return;
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session?.user) {
+      if (event === "SIGNED_OUT") {
         setSessions([]);
         setActiveSessionId("");
         setUser(null);
         clearLocalAuthState();
+        return;
+      }
+      if (!session?.user) {
+        // Preserve existing stored user/JWT session across refreshes (e.g. Firebase social login)
         return;
       }
       const nextUser: AuthUser = {
@@ -98,6 +103,12 @@ export function Example() {
           session.user.email?.split("@")[0] ||
           "User",
       };
+      try {
+        localStorage.setItem("aivis_user", JSON.stringify(nextUser));
+        if (session.access_token) {
+          localStorage.setItem("aivis_auth_token", session.access_token);
+        }
+      } catch {}
       setUser((prev) => {
         if (prev?.id !== nextUser.id) {
           setSessions([]);
