@@ -67,10 +67,75 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS connected_accounts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    account_identifier TEXT NOT NULL,
+    scopes_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'connected',
+    agent_enabled INTEGER NOT NULL DEFAULT 1,
+    connected_at TEXT NOT NULL,
+    last_verified_at TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS browser_profiles (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    browser TEXT NOT NULL CHECK (browser IN ('chrome', 'edge')),
+    approved_domains_json TEXT NOT NULL,
+    session_status TEXT NOT NULL DEFAULT 'unverified',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS security_audit_logs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    service TEXT NOT NULL,
+    status TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS agent_tasks (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    service TEXT NOT NULL,
+    dry_run INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'planned',
+    steps_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS agent_approvals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    service TEXT NOT NULL,
+    description TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_chats_user_updated ON chats(user_id, updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_messages_chat_user ON messages(chat_id, user_id, created_at ASC);
   CREATE INDEX IF NOT EXISTS idx_memories_user_created ON memories(user_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_message_images_conv_user ON message_images(conversation_id, user_id, created_at ASC);
+  CREATE INDEX IF NOT EXISTS idx_connected_accounts_user ON connected_accounts(user_id, connected_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_browser_profiles_user ON browser_profiles(user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON security_audit_logs(user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_agent_tasks_user ON agent_tasks(user_id, updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_agent_approvals_user ON agent_approvals(user_id, created_at DESC);
 `);
 
 export interface DbUser {

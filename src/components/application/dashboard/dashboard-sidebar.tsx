@@ -16,6 +16,7 @@ import {
   Trash2,
   Check,
   Image as ImageIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { ChatSession } from "../../../types/chat";
 
@@ -271,6 +272,13 @@ export function DashboardSidebar({
           label="Explore"
           active={selected === "home"}
           onClick={() => onSelect?.("home")}
+        />
+        <NavItem
+          icon={<ShieldCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />}
+          label="Accounts"
+          active={selected === "accounts"}
+          onClick={() => onSelect?.("accounts")}
+          title="Account management & agent activity"
         />
       </nav>
 

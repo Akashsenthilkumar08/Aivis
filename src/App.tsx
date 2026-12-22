@@ -25,6 +25,7 @@ import { Menu, PanelLeftOpen } from "lucide-react";
 import { LoginPage, type AuthUser } from "./components/auth/LoginPage";
 import { SignUpPage } from "./components/auth/SignUpPage";
 import { SharedChatPage } from "./components/chat/SharedChatPage";
+import { AccountManagementPage } from "./components/accounts/AccountManagementPage";
 import {
   getStoredUser,
   signOutCurrentUser,
@@ -439,6 +440,8 @@ export function Example() {
             user={user}
           />
         )}
+
+        {selectedNav === "accounts" && <AccountManagementPage />}
 
         {selectedNav === "online-ide" && (
           <div className="flex-1 w-full h-full overflow-hidden">
