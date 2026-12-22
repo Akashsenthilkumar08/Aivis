@@ -336,9 +336,10 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
   const [ollamaAvailable, setOllamaAvailable] = useState(false);
   const [autoFallbackLocal, setAutoFallbackLocal] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('aivis_auto_fallback_local') === '1';
+      const saved = localStorage.getItem('aivis_auto_fallback_local');
+      return saved === null ? true : saved === '1';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -1449,30 +1450,50 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
           }))
         : [];
 
-      const res = await fetch('/api/chat/agent', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-aivis-user': getAivisUserId(user),
-        },
-        body: JSON.stringify({
-          agent: {
-            id: 'ai',
-            name: isDeep ? 'AI Assistant (Deep Reasoning)' : 'AI Assistant',
-            role: isDeep ? 'Deep Reasoning' : 'AI Assistant'
+      // Keep /api/chat/agent payload lightweight: send only role/content (no base64 images or research trees)
+      const lightweightHistory = updatedMessages
+        .filter((m) => m.role === 'user' || m.role === 'agent')
+        .slice(-20)
+        .map((m) => ({
+          role: m.role,
+          content: typeof m.content === 'string' ? m.content : '',
+        }));
+
+      const doAgentFetch = () =>
+        fetch('/api/chat/agent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-aivis-user': getAivisUserId(user),
           },
-          prompt: userPrompt,
-          history: updatedMessages,
-          attachedFiles,
-          model: chosenModel,
-          effort: chosenEffort,
-          maxTokens: options?.maxTokens,
-          isDeepReasoning: isDeep,
-          forceResearch: forceResearchMode,
-          stream: true,
-        }),
-        signal: abortControllerRef.current?.signal,
-      });
+          body: JSON.stringify({
+            agent: {
+              id: 'ai',
+              name: isDeep ? 'AI Assistant (Deep Reasoning)' : 'AI Assistant',
+              role: isDeep ? 'Deep Reasoning' : 'AI Assistant',
+            },
+            prompt: userPrompt,
+            history: lightweightHistory,
+            attachedFiles,
+            model: chosenModel,
+            effort: chosenEffort,
+            maxTokens: options?.maxTokens,
+            isDeepReasoning: isDeep,
+            forceResearch: forceResearchMode,
+            stream: true,
+          }),
+          signal: abortControllerRef.current?.signal,
+        });
+
+      let res: Response;
+      try {
+        res = await doAgentFetch();
+      } catch (fetchErr: any) {
+        if (fetchErr?.name === 'AbortError') throw fetchErr;
+        // One quick automatic retry for transient Render / network blips
+        await new Promise((r) => setTimeout(r, 600));
+        res = await doAgentFetch();
+      }
 
       if (!res.ok || !res.body) {
         throw new Error(`Request failed (${res.status})`);
