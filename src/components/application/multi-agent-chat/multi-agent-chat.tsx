@@ -70,7 +70,7 @@ import {
 } from '../../../types/research';
 import { ComposerPanel, PermissionMode, ReasoningEffort } from '../composer-panel/composer-panel';
 import { MODEL_STORAGE_KEY, recordRecentModelId } from '../composer-panel/model-selector';
-import { callBrowserOllamaChat } from '../../../lib/localOllama';
+import { callBrowserOllamaChat, probeBrowserOllama } from '../../../lib/localOllama';
 import {
   createConversation,
   saveConversationMessages,
@@ -350,31 +350,73 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
   };
 
   const refreshModels = async (force = false) => {
+    let serverModels: ModelInfo[] = [];
+    let serverOllama = false;
     try {
       const res = await fetch(force ? '/api/models?refresh=1' : '/api/models');
-      if (!res.ok) return;
-      const data = await res.json();
-      setOllamaAvailable(Boolean(data.ollamaAvailable));
-      if (Array.isArray(data.models)) {
-        setAvailableModels(data.models);
-        const depleted = data.models
-          .filter((m: ModelInfo) => m.noTokens)
-          .map((m: ModelInfo) => m.id);
-        if (depleted.length > 0) {
-          setNoTokenModelIds((prev) => Array.from(new Set([...prev, ...depleted])));
+      if (res.ok) {
+        const data = await res.json();
+        serverOllama = Boolean(data.ollamaAvailable);
+        if (Array.isArray(data.models)) {
+          serverModels = data.models;
         }
-        setActiveModel((curr) => {
-          if (curr && curr !== 'auto' && !data.models.some((m: ModelInfo) => m.id === curr)) {
-            try {
-              localStorage.setItem(MODEL_STORAGE_KEY, 'auto');
-            } catch {}
-            return 'auto';
-          }
-          return curr;
-        });
       }
     } catch (e) {
       console.warn('Failed to fetch /api/models:', e);
+    }
+
+    // Also probe local Ollama directly from the user's browser so offline Llama
+    // works even when the app is hosted on Render or another cloud server.
+    let mergedModels: ModelInfo[] = [...serverModels];
+    let localAvailable = serverOllama;
+    try {
+      const browserOllama = await probeBrowserOllama();
+      if (browserOllama && browserOllama.length > 0) {
+        localAvailable = true;
+        const existingIds = new Set(mergedModels.map((m) => m.id));
+        for (const lm of browserOllama) {
+          if (!existingIds.has(lm.id)) {
+            const isFast1b = lm.id.toLowerCase() === 'llama3.2:1b';
+            mergedModels.push({
+              id: lm.id,
+              name: lm.name,
+              provider: 'Ollama',
+              source: 'ollama',
+              description: isFast1b
+                ? 'Fast local offline Llama model'
+                : 'Local offline model via Ollama',
+              capabilities: { tools: false, reasoning: false },
+              availableTokens: null,
+              noTokens: false,
+              offline: true,
+              fast: isFast1b,
+              maxOutputTokens: lm.id.toLowerCase().startsWith('llama3.2') ? 500 : 2048,
+            });
+          }
+        }
+      }
+    } catch {
+      // ignore browser probe failures
+    }
+
+    setOllamaAvailable(localAvailable);
+    if (mergedModels.length > 0) {
+      setAvailableModels(mergedModels);
+      const depleted = mergedModels
+        .filter((m: ModelInfo) => m.noTokens)
+        .map((m: ModelInfo) => m.id);
+      if (depleted.length > 0) {
+        setNoTokenModelIds((prev) => Array.from(new Set([...prev, ...depleted])));
+      }
+      setActiveModel((curr) => {
+        if (curr && curr !== 'auto' && !mergedModels.some((m: ModelInfo) => m.id === curr)) {
+          try {
+            localStorage.setItem(MODEL_STORAGE_KEY, 'auto');
+          } catch {}
+          return 'auto';
+        }
+        return curr;
+      });
     }
   };
 
@@ -1312,6 +1354,57 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
       return;
     }
 
+    // If the user explicitly selected a local Ollama model, talk directly to the
+    // browser-reachable Ollama daemon first (works on Render & offline without cloud round-trip).
+    const selectedModelMeta = availableModels.find((m) => m.id === chosenModel);
+    if (selectedModelMeta?.source === 'ollama' || /^llama\d/i.test(chosenModel)) {
+      setIsProcessing(true);
+      setActivePrompt(userPrompt);
+      setNotchState(toNotchState({ type: 'scanning', label: `Running local ${chosenModel}` }));
+      setNotchActive(true);
+      try {
+        const history = updatedMessages
+          .filter((m) => m.role === 'user' || m.role === 'agent')
+          .slice(-16)
+          .map((m) => ({
+            role: (m.role === 'agent' ? 'assistant' : 'user') as 'user' | 'assistant',
+            content: m.content,
+          }));
+        const localReply = await callBrowserOllamaChat(history, chosenModel);
+        const localMsg: ChatMessage = {
+          id: `ai_${Date.now()}`,
+          role: 'agent',
+          agentId: 'ai',
+          agentName: 'AI Assistant',
+          agentRole: 'Offline Local',
+          content: localReply.content,
+          modelUsed: localReply.model,
+          modelId: localReply.model,
+          timestamp: Date.now(),
+        };
+        updateTargetSession((s) => ({
+          ...s,
+          title: newTitle,
+          messages: [...updatedMessages, localMsg],
+          updatedAt: Date.now(),
+        }));
+        if (targetSessionId) {
+          saveConversationMessages(targetSessionId, {
+            userMessage: displayContent,
+            assistantMessage: localReply.content,
+            title: newTitle,
+          }).catch(() => {});
+        }
+        setNotchState(toNotchState({ type: 'done' }));
+        notchRetractTimerRef.current = window.setTimeout(() => setNotchActive(false), 1800);
+        isProcessingRef.current = false;
+        setIsProcessing(false);
+        return;
+      } catch (localErr) {
+        console.warn('Direct browser Ollama call failed, falling back to server:', localErr);
+      }
+    }
+
     setActivePrompt(userPrompt);
     setCurrentSearchSteps([]);
     setLoaderTick(0);
@@ -1954,16 +2047,16 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
     <div className="flex flex-1 flex-col h-full min-w-0 bg-[var(--bg)] relative text-[var(--text)]">
       <div className="relative w-full shrink-0">
         <DynamicNotch controlled active={notchActive} state={notchState} />
-        <div className="absolute right-4 top-2.5 z-30 flex items-center gap-2">
+        <div className="absolute right-3 top-2 sm:right-4 sm:top-2.5 z-30 flex items-center gap-1.5 sm:gap-2">
           <ShareButton
             visible={displayableMessages.length > 0}
             onClick={() => setShareOpen(true)}
           />
-          <div className="h-[34px] w-[116px] flex items-center justify-end overflow-visible">
+          <div className="h-[34px] w-[104px] sm:w-[116px] flex items-center justify-end overflow-visible">
             <RainbowButtonProjection
               active={goLiveOpen}
               onActivate={() => setGoLiveOpen(true)}
-              className="scale-[0.65] origin-right shrink-0"
+              className="scale-[0.58] sm:scale-[0.65] origin-right shrink-0"
             />
           </div>
         </div>
@@ -2018,7 +2111,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
           <div
             ref={scrollContainerRef}
             onScroll={handleScrollContainer}
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-6"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 sm:px-5 pt-14 sm:pt-12 pb-6"
           >
             <div className="max-w-[720px] mx-auto space-y-2">
               {displayableMessages.map((msg, index) => {
