@@ -166,8 +166,8 @@ float fbm(vec2 p) {
 }
 
 vec3 orient(vec3 p, vec2 look) {
-  float yaw = look.x * 0.92;
-  float pitch = -look.y * 0.78;
+  float yaw = look.x * 0.58;
+  float pitch = -look.y * 0.48;
   float cy = cos(yaw);
   float sy = sin(yaw);
   float cp = cos(pitch);
@@ -183,7 +183,7 @@ float eyeMask(vec3 n, vec3 e, vec3 right, vec3 up, float halfH, float rad) {
   y -= clamp(y, -halfH, halfH);
   float d = length(vec2(x, y)) - rad;
   float fill = 1.0 - smoothstep(-0.01, 0.01, d);
-  return fill * smoothstep(0.12, 0.32, facing);
+  return fill * smoothstep(0.05, 0.22, facing);
 }
 
 vec3 wash(vec3 n, float t) {
@@ -603,9 +603,14 @@ export function createLiveOrb(
 
     if (rect.width <= 0 || rect.height <= 0) return
 
-    const dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)
+    // Use a comfortable tracking radius so hovering near the orb glides smoothly
+    // instead of slamming the eyes to the extreme edge.
+    const radiusX = Math.max(rect.width * 1.4, 240)
+    const radiusY = Math.max(rect.height * 1.4, 240)
 
-    const dy = (rect.top + rect.height / 2 - e.clientY) / (rect.height / 2)
+    const dx = (e.clientX - (rect.left + rect.width / 2)) / radiusX
+
+    const dy = (rect.top + rect.height / 2 - e.clientY) / radiusY
 
     targetLook.x = Math.min(1, Math.max(-1, dx))
 
@@ -617,7 +622,16 @@ export function createLiveOrb(
     if (onScreen) wake()
   }
 
+  const onPointerLeaveWindow = () => {
+    targetLook.x = REST_LOOK.x
+    targetLook.y = REST_LOOK.y
+    pointerAt = -Infinity
+    if (onScreen) wake()
+  }
+
   window.addEventListener("pointermove", onMove, { passive: true })
+  document.addEventListener("mouseleave", onPointerLeaveWindow)
+  window.addEventListener("blur", onPointerLeaveWindow)
 
   const tick = (now: number) => {
     raf = 0
@@ -826,6 +840,8 @@ export function createLiveOrb(
       unwatchTheme()
 
       window.removeEventListener("pointermove", onMove)
+      document.removeEventListener("mouseleave", onPointerLeaveWindow)
+      window.removeEventListener("blur", onPointerLeaveWindow)
 
       canvas.removeEventListener("webglcontextlost", onLost)
 
@@ -891,6 +907,7 @@ export function LiveOrb({
   const instanceRef = useRef<LiveOrbInstance | null>(null)
 
   const [hasGl, setHasGl] = useState(false)
+  const [fallbackOffset, setFallbackOffset] = useState({ x: 0, y: 0 })
 
   // The CSS fallback face needs the theme too; it starts light on the
   // server and corrects itself right after mount.
@@ -903,6 +920,29 @@ export function LiveOrb({
 
     return watchTheme(sync)
   }, [theme])
+
+  // Ensure the CSS fallback eyes also smoothly follow the pointer if WebGL is unavailable.
+  useEffect(() => {
+    if (hasGl || !interactive) return
+    const onMove = (e: PointerEvent) => {
+      const el = canvasRef.current?.parentElement
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const radiusX = Math.max(rect.width * 1.4, 240)
+      const radiusY = Math.max(rect.height * 1.4, 240)
+      const nx = Math.min(1, Math.max(-1, (e.clientX - (rect.left + rect.width / 2)) / radiusX))
+      const ny = Math.min(1, Math.max(-1, (e.clientY - (rect.top + rect.height / 2)) / radiusY))
+      setFallbackOffset({ x: nx * 14, y: ny * 11 })
+    }
+    const onReset = () => setFallbackOffset({ x: 0, y: 0 })
+    window.addEventListener("pointermove", onMove, { passive: true })
+    document.addEventListener("mouseleave", onReset)
+    return () => {
+      window.removeEventListener("pointermove", onMove)
+      document.removeEventListener("mouseleave", onReset)
+    }
+  }, [hasGl, interactive])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -974,7 +1014,7 @@ export function LiveOrb({
           style={fallbackFaceStyle(resolved)}
         >
           <span
-            className="absolute rounded-full"
+            className="absolute rounded-full transition-transform duration-150 ease-out"
             style={{
               backgroundColor: resolved.eye,
 
@@ -985,11 +1025,13 @@ export function LiveOrb({
               left: "31%",
 
               top: "34%",
+
+              transform: `translate(${fallbackOffset.x}px, ${fallbackOffset.y}px)`,
             }}
           />
 
           <span
-            className="absolute rounded-full"
+            className="absolute rounded-full transition-transform duration-150 ease-out"
             style={{
               backgroundColor: resolved.eye,
 
@@ -1000,6 +1042,8 @@ export function LiveOrb({
               left: "56%",
 
               top: "34%",
+
+              transform: `translate(${fallbackOffset.x}px, ${fallbackOffset.y}px)`,
             }}
           />
         </div>
