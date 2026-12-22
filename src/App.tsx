@@ -141,7 +141,16 @@ export function Example() {
     (async () => {
       try {
         const token = await getActiveAuthToken();
-        if (!token || cancelled) return;
+        if (!token) {
+          // Stale cached user with no auth token -> force clean re-login
+          if (!cancelled) {
+            clearLocalAuthState();
+            setSessions([]);
+            setActiveSessionId("");
+            setUser(null);
+          }
+          return;
+        }
         const rows = await fetchConversations();
         if (cancelled) return;
         const mapped: ChatSession[] = rows.map((c) => ({
@@ -156,7 +165,17 @@ export function Example() {
         }));
         setSessions(mapped);
         setActiveSessionId(mapped[0]?.id || "");
-      } catch (err) {
+      } catch (err: any) {
+        const msg = String(err?.message || "");
+        if (/authentication required|invalid|expired|401|sign in/i.test(msg)) {
+          if (!cancelled) {
+            clearLocalAuthState();
+            setSessions([]);
+            setActiveSessionId("");
+            setUser(null);
+          }
+          return;
+        }
         console.warn("[Auth] Could not load user conversations:", err);
       }
     })();

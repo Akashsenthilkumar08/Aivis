@@ -1241,10 +1241,19 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
       try {
         const created = await createConversation(newTitle);
         targetSessionId = created.id;
-      } catch (err) {
+      } catch (err: any) {
         console.error('[Conversations] Failed to create DB conversation:', err);
+        setNotchActive(false);
         isProcessingRef.current = false;
         setIsProcessing(false);
+        const msg = String(err?.message || 'Could not start a new conversation.');
+        const isAuthErr = /authentication required|invalid|expired|401|sign in/i.test(msg);
+        setLimitPopup({
+          title: isAuthErr ? 'Session Expired' : 'Could Not Start Chat',
+          message: isAuthErr
+            ? 'Your login session expired after a server update. Please click "Sign out" in the bottom-left and sign in again.'
+            : msg,
+        });
         return;
       }
       const newSession: ChatSession = {
