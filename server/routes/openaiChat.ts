@@ -9,6 +9,93 @@ router.use(requireIsolatedAuth);
 
 const MAX_CONTEXT_MESSAGES = 24;
 
+function getOllamaBaseUrl(): string {
+  return (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+}
+
+function getPreferredOllamaModel(requested?: string): string {
+  if (requested && !requested.startsWith('gpt-') && !requested.startsWith('o1') && !requested.startsWith('o3')) {
+    return requested;
+  }
+  return process.env.OLLAMA_MODEL?.trim() || 'llama3.2:latest';
+}
+
+function isOfflineOrNetworkError(err: any): boolean {
+  if (!err) return false;
+  const code = String(err.code || err?.cause?.code || '').toUpperCase();
+  const name = String(err.name || '');
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    name === 'APIConnectionError' ||
+    name === 'APIConnectionTimeoutError' ||
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ENETUNREACH' ||
+    msg.includes('fetch failed') ||
+    msg.includes('network') ||
+    msg.includes('connection error') ||
+    msg.includes('getaddrinfo')
+  );
+}
+
+async function resolveAvailableOllamaModel(preferred: string): Promise<string | null> {
+  const baseUrl = getOllamaBaseUrl();
+  try {
+    const res = await fetch(`${baseUrl}/api/tags`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const names: string[] = Array.isArray(data?.models)
+      ? data.models.map((m: any) => String(m?.name || '').trim()).filter(Boolean)
+      : [];
+    if (names.length === 0) return null;
+    if (names.includes(preferred)) return preferred;
+    const llamaLatest = names.find((n) => n.toLowerCase() === 'llama3.2:latest');
+    if (llamaLatest) return llamaLatest;
+    const anyLlama = names.find((n) => n.toLowerCase().includes('llama'));
+    if (anyLlama) return anyLlama;
+    return names[0];
+  } catch {
+    return null;
+  }
+}
+
+async function callOllamaLocal(
+  model: string,
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
+): Promise<{ reply: string; model: string }> {
+  const baseUrl = getOllamaBaseUrl();
+  const res = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({
+      model,
+      messages,
+      stream: false,
+      keep_alive: '30m',
+      options: {
+        num_ctx: 4096,
+        temperature: 0.6,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`Ollama error (${res.status}): ${txt || res.statusText}`);
+  }
+  const data: any = await res.json();
+  const reply = typeof data?.message?.content === 'string' ? data.message.content.trim() : '';
+  return {
+    reply: reply || 'I received an empty response from the local Llama model.',
+    model: data?.model || model,
+  };
+}
+
 function getOpenAIClient(): OpenAI | null {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) return null;
@@ -17,23 +104,23 @@ function getOpenAIClient(): OpenAI | null {
 
 /**
  * POST /api/ai/chat
- * Body: { conversationId: string, message: string, model?: string }
+ * Body: { conversationId: string, message: string, model?: string, provider?: 'openai' | 'ollama' }
  *
- * Security guarantees:
+ * Security & offline guarantees:
  * - Protected by requireIsolatedAuth (verified Bearer JWT).
  * - Verifies the conversation belongs to req.userId before reading context or writing replies.
  * - Never exposes OPENAI_API_KEY to the browser.
- * - Maintains conversation context per isolated conversation.
+ * - Automatically falls back to local offline Ollama (Llama) when OPENAI_API_KEY is unset
+ *   or when the server has no internet connection.
  */
 router.post('/chat', async (req: IsolatedRequest, res: Response) => {
   try {
     const conversationId =
       typeof req.body?.conversationId === 'string' ? req.body.conversationId.trim() : '';
     const userMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-    const model =
-      typeof req.body?.model === 'string' && req.body.model.trim()
-        ? req.body.model.trim()
-        : process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini';
+    const requestedProvider = typeof req.body?.provider === 'string' ? req.body.provider.trim().toLowerCase() : '';
+    const requestedModel = typeof req.body?.model === 'string' ? req.body.model.trim() : '';
+    const model = requestedModel || process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini';
 
     if (!conversationId) {
       return res.status(400).json({ error: 'conversationId is required.' });
@@ -86,30 +173,60 @@ router.post('/chat', async (req: IsolatedRequest, res: Response) => {
       contextMessages = rows;
     }
 
-    // 2. Call OpenAI API strictly server-side
-    const openai = getOpenAIClient();
-    if (!openai) {
-      return res.status(503).json({
-        error: 'OPENAI_API_KEY is not configured on the server. Add it to your environment variables.',
-      });
+    const llmMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
+      {
+        role: 'system',
+        content:
+          'You are a helpful, accurate, and concise AI assistant. Format responses cleanly in Markdown and use fenced code blocks with language tags for code.',
+      },
+      ...contextMessages.map((m) => ({ role: m.role, content: m.content })),
+      { role: 'user', content: userMessage },
+    ];
+
+    // 2. Try OpenAI (if configured & not explicitly requesting Ollama), else fall back to local Ollama (Llama)
+    const forceOllama =
+      requestedProvider === 'ollama' ||
+      requestedModel.toLowerCase().includes('llama') ||
+      requestedModel.toLowerCase().includes('ollama');
+
+    let assistantReply = '';
+    let usedModel = model;
+    let offlineFallbackUsed = false;
+
+    const openai = !forceOllama ? getOpenAIClient() : null;
+    if (openai) {
+      try {
+        const completion = await openai.chat.completions.create({
+          model,
+          messages: llmMessages,
+        });
+        assistantReply =
+          completion.choices?.[0]?.message?.content?.trim() ||
+          'I received an empty response. Please try again.';
+        usedModel = completion.model || model;
+      } catch (openAiErr: any) {
+        if (!isOfflineOrNetworkError(openAiErr)) {
+          throw openAiErr;
+        }
+        console.warn('[AI Chat] OpenAI unreachable (offline/network error) — falling back to local Ollama Llama.');
+        offlineFallbackUsed = true;
+      }
     }
 
-    const completion = await openai.chat.completions.create({
-      model,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are a helpful, accurate, and concise AI assistant. Format responses cleanly in Markdown and use fenced code blocks with language tags for code.',
-        },
-        ...contextMessages.map((m) => ({ role: m.role, content: m.content })),
-        { role: 'user', content: userMessage },
-      ],
-    });
-
-    const assistantReply =
-      completion.choices?.[0]?.message?.content?.trim() ||
-      'I received an empty response. Please try again.';
+    if (!assistantReply) {
+      const preferred = getPreferredOllamaModel(requestedModel);
+      const localModel = await resolveAvailableOllamaModel(preferred);
+      if (!localModel) {
+        return res.status(503).json({
+          error:
+            'No internet connection or OPENAI_API_KEY configured, and local Ollama (Llama) is not reachable. Start Ollama (`ollama serve`) and ensure a model like `llama3.2:latest` or `llama3.2:1b` is pulled.',
+        });
+      }
+      const localRes = await callOllamaLocal(localModel, llmMessages);
+      assistantReply = localRes.reply;
+      usedModel = localRes.model;
+      offlineFallbackUsed = !forceOllama;
+    }
 
     // 3. Persist both messages atomically under req.userId
     const nextTitle = currentTitle === 'New Chat' ? userMessage.slice(0, 60) : currentTitle;
@@ -143,7 +260,8 @@ router.post('/chat', async (req: IsolatedRequest, res: Response) => {
 
       return res.json({
         reply: assistantReply,
-        model: completion.model || model,
+        model: usedModel,
+        offline: offlineFallbackUsed || forceOllama,
         messages: saved || [],
       });
     }
@@ -165,7 +283,7 @@ router.post('/chat', async (req: IsolatedRequest, res: Response) => {
         req.userId,
         'assistant',
         assistantReply,
-        completion.model || model,
+        usedModel,
         assistantTs
       );
       db.prepare('UPDATE chats SET title = ?, updated_at = ? WHERE id = ? AND user_id = ?').run(
@@ -179,7 +297,8 @@ router.post('/chat', async (req: IsolatedRequest, res: Response) => {
 
     return res.json({
       reply: assistantReply,
-      model: completion.model || model,
+      model: usedModel,
+      offline: offlineFallbackUsed || forceOllama,
       messages: [
         {
           id: userMsgId,
@@ -200,7 +319,7 @@ router.post('/chat', async (req: IsolatedRequest, res: Response) => {
       ],
     });
   } catch (err: any) {
-    console.error('[OpenAI Chat] Error:', err?.message || err);
+    console.error('[AI Chat] Error:', err?.message || err);
     const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
     return res.status(status).json({
       error: err?.message || 'Failed to generate AI response. Please try again.',

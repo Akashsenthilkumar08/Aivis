@@ -56,6 +56,8 @@ app.get('/api/health', (_req: Request, res: Response) => {
     hasOpenAiKey: Boolean(process.env.OPENAI_API_KEY),
     hasGzdKey: Boolean(process.env.GZD_API_KEY),
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    ollamaAvailable: ollamaCache.available,
+    offlineModels: ollamaCache.models.map((m) => m.id),
     authMode: isSupabaseConfigured() ? 'supabase' : 'local',
     supabaseConfigured: isSupabaseConfigured(),
     ready: true,
@@ -179,7 +181,7 @@ interface ServerModelInfo {
   hint?: string;
 }
 
-const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
+const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const OLLAMA_CACHE_TTL_MS = 30_000;
 let ollamaCache: {
   available: boolean;
@@ -2730,7 +2732,7 @@ MANDATORY CITATION INSTRUCTIONS:
       };
 
       const callOllamaChat = async (useStream: boolean): Promise<string> => {
-        const baseUrl = (process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/+$/, '');
+        const baseUrl = (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
         const res = await fetch(`${baseUrl}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
