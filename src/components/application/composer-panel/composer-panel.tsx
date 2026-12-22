@@ -15,8 +15,10 @@ import {
   Image as ImageIcon,
   FileText,
   Code2,
+  Camera,
 } from "lucide-react";
 import { ComposerAttachments, useComposerAttachments, ComposerAttachment } from "./composer-attachments";
+import { CameraModal } from "../../chat/CameraModal";
 import {
   ModelSelector,
   MODEL_STORAGE_KEY,
@@ -156,6 +158,7 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
 
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [isPermissionMenuOpen, setIsPermissionMenuOpen] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -522,6 +525,16 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => setIsCameraOpen(true)}
+                  aria-label="Open camera"
+                  title="Take a photo with camera"
+                  className="flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+                >
+                  <Camera className="size-4" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={toggleListening}
                   aria-label={isListening ? "Stop voice dictation" : "Voice dictation"}
                   title={isListening ? "Listening... click to stop" : "Voice dictation"}
@@ -623,6 +636,17 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
 
               {isAddMenuOpen && (
                 <div className="absolute bottom-full left-0 mb-2 w-48 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-popover)] z-30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddMenuOpen(false);
+                      setIsCameraOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[13px] text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
+                  >
+                    <Camera className="size-4 text-[var(--accent)]" />
+                    <span>Take photo</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -736,6 +760,16 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
 
             <button
               type="button"
+              onClick={() => setIsCameraOpen(true)}
+              aria-label="Open camera"
+              title="Take a photo with camera"
+              className="flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+            >
+              <Camera className="size-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
               onClick={toggleListening}
               aria-label={isListening ? "Stop voice dictation" : "Voice dictation"}
               title={isListening ? "Listening... click to stop" : "Voice dictation"}
@@ -820,6 +854,22 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
           Aivis can make mistakes. Check important info.
         </p>
       )}
+
+      {/* Live Camera Capture Modal */}
+      <CameraModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={({ file }) => {
+          addFiles([file]);
+          textareaRef.current?.focus();
+        }}
+        onUploadClick={() => {
+          if (fileInputRef.current) {
+            fileInputRef.current.accept = "image/jpeg,image/png,image/webp";
+            fileInputRef.current.click();
+          }
+        }}
+      />
     </div>
   );
 };

@@ -240,3 +240,51 @@ create policy "messages_delete_own"
 revoke all on public.users from anon;
 revoke all on public.conversations from anon;
 revoke all on public.messages from anon;
+
+-- ----------------------------------------------------------------------------
+-- 5. MESSAGE IMAGES TABLE (Private per-user image attachments for AI Vision)
+-- ----------------------------------------------------------------------------
+create table if not exists public.message_images (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  message_id uuid references public.messages(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
+  storage_path text,
+  mime_type text not null check (mime_type in ('image/jpeg', 'image/png', 'image/webp')),
+  filename text not null,
+  size_bytes integer not null check (size_bytes > 0 and size_bytes <= 10485760),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_message_images_conv_user
+  on public.message_images (conversation_id, user_id, created_at asc);
+
+alter table public.message_images enable row level security;
+alter table public.message_images force row level security;
+
+drop policy if exists "message_images_select_own" on public.message_images;
+create policy "message_images_select_own"
+  on public.message_images for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "message_images_insert_own" on public.message_images;
+create policy "message_images_insert_own"
+  on public.message_images for insert
+  to authenticated
+  with check (
+    auth.uid() = user_id
+    and exists (
+      select 1 from public.conversations c
+      where c.id = message_images.conversation_id
+        and c.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists "message_images_delete_own" on public.message_images;
+create policy "message_images_delete_own"
+  on public.message_images for delete
+  to authenticated
+  using (auth.uid() = user_id);
+
+revoke all on public.message_images from anon;

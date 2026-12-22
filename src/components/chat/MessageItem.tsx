@@ -270,7 +270,31 @@ export const MessageItem: React.FC<MessageItemProps> = ({
               </div>
             </div>
           ) : (
-            <div className="break-words">{renderFormattedContent(displayedContent)}</div>
+            <div className="space-y-2">
+              {message.images && message.images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {message.images.map((img, idx) => (
+                    <a
+                      key={img.id || idx}
+                      href={img.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-xl border border-[var(--border)] bg-black/20 max-w-[260px] hover:border-[var(--border-strong)] transition-colors"
+                      title={img.name || 'Attached image'}
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.name || `Attached image ${idx + 1}`}
+                        className="max-h-60 w-auto object-contain"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
+              {displayedContent && (
+                <div className="break-words">{renderFormattedContent(displayedContent)}</div>
+              )}
+            </div>
           )}
         </div>
 

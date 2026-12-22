@@ -74,6 +74,7 @@ import {
   createConversation,
   saveConversationMessages,
 } from '../../../lib/conversationsService';
+import { analyzeImagesWithAI } from '../../../lib/visionService';
 import type { ModelInfo, UsageTier, UsageTierStatus } from '../../../types/models';
 import { ChapterScrubber, type Chapter } from '../../ui/chapter-scrubber';
 import { WelcomeCanvas } from '../welcome-canvas';
@@ -1154,12 +1155,25 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
       displayContent = userPrompt ? `${userPrompt}\n\n${attNames}` : attNames;
     }
 
-    // Create user message
+    // Check if the user attached image(s) for real AI Vision pixel analysis
+    const imageAttachments = (attachments || []).filter(
+      (a) => (a.type?.startsWith('image/') || a.dataUrl?.startsWith('data:image/')) && a.dataUrl
+    );
+
+    // Create user message (with inline image previews when present)
     const userMessage: ChatMessage = {
       id: `usr_${Date.now()}`,
       role: 'user',
-      content: displayContent,
+      content: displayContent || (imageAttachments.length > 0 ? 'Analyze this image.' : ''),
       timestamp: Date.now(),
+      images:
+        imageAttachments.length > 0
+          ? imageAttachments.map((img) => ({
+              url: img.dataUrl!,
+              name: img.name,
+              mimeType: img.type || 'image/jpeg',
+            }))
+          : undefined,
     };
 
     // Auto-update session title if it's the first user message
@@ -1217,6 +1231,85 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         prev.map((s) => (s.id === targetSessionId ? updater(s) : s))
       );
     };
+
+    // Route messages with attached images to the dedicated AI Vision backend endpoint
+    // (preserves existing text-only models like Groq GPT-OSS 20B untouched)
+    if (imageAttachments.length > 0) {
+      setIsProcessing(true);
+      setActivePrompt(userPrompt || 'Analyzing image...');
+      setNotchState(toNotchState({ type: 'scanning', label: 'Analyzing image' }));
+      setNotchActive(true);
+      try {
+        const visionPrompt =
+          userPrompt.trim() || 'Please analyze this image and describe what you see in detail.';
+        const visionRes = await analyzeImagesWithAI({
+          conversationId: targetSessionId,
+          prompt: visionPrompt,
+          images: imageAttachments.map((img) => ({
+            dataUrl: img.dataUrl!,
+            name: img.name,
+          })),
+        });
+
+        const aiVisionMessage: ChatMessage = {
+          id: `ai_${Date.now()}`,
+          role: 'agent',
+          agentId: 'ai',
+          agentName: 'AI Assistant',
+          agentRole: 'Vision',
+          content: visionRes.reply,
+          modelUsed: visionRes.model,
+          timestamp: Date.now(),
+        };
+
+        const persistedImages =
+          visionRes.images && visionRes.images.length > 0
+            ? visionRes.images.map((img) => ({
+                id: img.id,
+                url: img.dataUrl || img.url,
+                name: img.filename,
+                mimeType: img.mimeType,
+              }))
+            : userMessage.images;
+
+        const finalizedUserMsg: ChatMessage = { ...userMessage, images: persistedImages };
+        updateTargetSession((s) => ({
+          ...s,
+          title: newTitle,
+          messages: [...currentMessages, finalizedUserMsg, aiVisionMessage],
+          updatedAt: Date.now(),
+        }));
+        setNotchState(toNotchState({ type: 'done' }));
+        notchRetractTimerRef.current = window.setTimeout(() => setNotchActive(false), 2000);
+      } catch (visionErr: any) {
+        const errMsg: ChatMessage = {
+          id: `ai_${Date.now()}`,
+          role: 'agent',
+          agentId: 'ai',
+          agentName: 'AI Assistant',
+          agentRole: 'Vision',
+          content: '',
+          errorInfo: {
+            code: 'PROVIDER_ERROR',
+            title: 'Image analysis failed',
+            message: visionErr?.message || 'Could not analyze the attached image.',
+            actions: ['retry'],
+          },
+          timestamp: Date.now(),
+        };
+        updateTargetSession((s) => ({
+          ...s,
+          title: newTitle,
+          messages: [...updatedMessages, errMsg],
+          updatedAt: Date.now(),
+        }));
+        setNotchActive(false);
+      } finally {
+        isProcessingRef.current = false;
+        setIsProcessing(false);
+      }
+      return;
+    }
 
     setActivePrompt(userPrompt);
     setCurrentSearchSteps([]);

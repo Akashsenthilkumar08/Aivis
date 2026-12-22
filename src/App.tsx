@@ -39,6 +39,7 @@ import {
   renameConversation,
   fetchConversationWithMessages,
 } from "./lib/conversationsService";
+import { fetchConversationImages } from "./lib/visionService";
 
 const INITIAL_STARTER_SESSIONS: ChatSession[] = [];
 
@@ -173,8 +174,23 @@ export function Example() {
       try {
         const token = await getActiveAuthToken();
         if (!token || cancelled) return;
-        const { messages } = await fetchConversationWithMessages(activeSessionId);
+        const [{ messages }, convImages] = await Promise.all([
+          fetchConversationWithMessages(activeSessionId),
+          fetchConversationImages(activeSessionId),
+        ]);
         if (cancelled) return;
+        const imagesByMessage = new Map<string, Array<{ id: string; url: string; name: string; mimeType: string }>>();
+        for (const img of convImages) {
+          if (!img.message_id) continue;
+          const list = imagesByMessage.get(img.message_id) || [];
+          list.push({
+            id: img.id,
+            url: img.dataUrl || img.url,
+            name: img.filename,
+            mimeType: img.mime_type,
+          });
+          imagesByMessage.set(img.message_id, list);
+        }
         setSessions((prev) =>
           prev.map((s) =>
             s.id === activeSessionId
@@ -184,6 +200,7 @@ export function Example() {
                     id: m.id,
                     role: m.role === "assistant" ? "agent" : "user",
                     content: m.content,
+                    images: m.role === "user" ? imagesByMessage.get(m.id) : undefined,
                     timestamp: new Date(m.created_at).getTime(),
                     agentId: m.role === "assistant" ? "ai" : undefined,
                     agentName: m.role === "assistant" ? "AI Assistant" : undefined,

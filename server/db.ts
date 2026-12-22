@@ -53,9 +53,24 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS message_images (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    message_id TEXT,
+    user_id TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    data_url TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (conversation_id) REFERENCES chats(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_chats_user_updated ON chats(user_id, updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_messages_chat_user ON messages(chat_id, user_id, created_at ASC);
   CREATE INDEX IF NOT EXISTS idx_memories_user_created ON memories(user_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_message_images_conv_user ON message_images(conversation_id, user_id, created_at ASC);
 `);
 
 export interface DbUser {
@@ -89,5 +104,17 @@ export interface DbMemory {
   id: string;
   user_id: string;
   fact: string;
+  created_at: string;
+}
+
+export interface DbMessageImage {
+  id: string;
+  conversation_id: string;
+  message_id: string | null;
+  user_id: string;
+  mime_type: string;
+  filename: string;
+  size_bytes: number;
+  data_url: string;
   created_at: string;
 }

@@ -67,6 +67,12 @@ export interface ChatMessage {
     height?: number;
     model?: string;
   };
+  images?: Array<{
+    id?: string;
+    url: string;
+    name?: string;
+    mimeType?: string;
+  }>;
   isStreaming?: boolean;
 }
 

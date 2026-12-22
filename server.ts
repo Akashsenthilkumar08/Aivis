@@ -13,6 +13,7 @@ import chatsRoutes from './server/routes/chats';
 import conversationsRoutes from './server/routes/conversations';
 import memoriesRoutes from './server/routes/memories';
 import openaiChatRoutes from './server/routes/openaiChat';
+import visionRoutes from './server/routes/vision';
 import { isSupabaseConfigured } from './server/supabase';
 import multer from 'multer';
 import os from 'os';
@@ -71,6 +72,7 @@ app.use('/api/chats', chatsRoutes);
 app.use('/api/conversations', conversationsRoutes);
 app.use('/api/memories', memoriesRoutes);
 app.use('/api/ai', openaiChatRoutes);
+app.use('/api/vision', visionRoutes);
 
 // Hugging Face Text-to-Image endpoint (FLUX.1-schnell / FLUX.1-dev)
 app.post('/api/image/generate', async (req: Request, res: Response) => {
