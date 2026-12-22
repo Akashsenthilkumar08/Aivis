@@ -512,13 +512,17 @@ export function createLiveOrb(
     look.x += (goal.x - look.x) * ease
     look.y += (goal.y - look.y) * ease
 
-    if (!reduce && options.blink && clock >= nextBlink) {
+    // Auto-blink in any gaze direction ONLY when there is no cursor movement (!steering).
+    if (steering) {
+      blinkAt = -10_000
+      nextBlink = clock + 1200 + Math.random() * 1800
+    } else if (!reduce && options.blink && clock >= nextBlink) {
       blinkAt = clock
       nextBlink = clock + 2200 + Math.random() * 3800
     }
     const bt = (clock - blinkAt) / 1000
     let b = 0
-    if (!reduce && options.blink) {
+    if (!steering && !reduce && options.blink && bt >= 0) {
       if (bt < 0.055) b = bt / 0.055
       else if (bt < 0.1) b = 1
       else if (bt < 0.18) b = 1 - (bt - 0.1) / 0.08
