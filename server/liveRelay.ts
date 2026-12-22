@@ -593,27 +593,49 @@ export function setupLiveWebSocket() {
         });
       };
 
+      const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+        let timer: ReturnType<typeof setTimeout>;
+        return Promise.race([
+          promise.finally(() => clearTimeout(timer)),
+          new Promise<T>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+          }),
+        ]);
+      };
+
       try {
         try {
-          geminiSession = await tryModel(DEFAULT_LIVE_MODEL);
+          geminiSession = await withTimeout(
+            tryModel(DEFAULT_LIVE_MODEL),
+            10_000,
+            `Gemini Live (${DEFAULT_LIVE_MODEL})`
+          );
         } catch (primaryErr: any) {
           console.warn(
             `[LiveRelay] Primary model ${DEFAULT_LIVE_MODEL} failed (${primaryErr?.message}), trying ${FALLBACK_LIVE_MODEL}`
           );
-          geminiSession = await tryModel(FALLBACK_LIVE_MODEL);
+          geminiSession = await withTimeout(
+            tryModel(FALLBACK_LIVE_MODEL),
+            10_000,
+            `Gemini Live (${FALLBACK_LIVE_MODEL})`
+          );
         }
 
         // Seed recent text chat history so Live mode continues the same conversation
         if (geminiSession && Array.isArray(configMsg.history) && configMsg.history.length > 0) {
-          const recentTurns = configMsg.history
-            .slice(-6)
-            .filter((m) => m.content && m.content.trim().length > 0)
-            .map((m) => ({
-              role: m.role === 'user' ? 'user' : 'model',
-              parts: [{ text: m.content.slice(0, 800) }],
-            }));
-          if (recentTurns.length > 0) {
-            geminiSession.sendClientContent({ turns: recentTurns, turnComplete: false });
+          try {
+            const recentTurns = configMsg.history
+              .slice(-6)
+              .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 0)
+              .map((m) => ({
+                role: m.role === 'user' ? 'user' : 'model',
+                parts: [{ text: m.content.slice(0, 800) }],
+              }));
+            if (recentTurns.length > 0) {
+              geminiSession.sendClientContent({ turns: recentTurns, turnComplete: false });
+            }
+          } catch (seedErr: any) {
+            console.warn('[LiveRelay] History seed skipped:', seedErr?.message);
           }
         }
       } catch (err: any) {

@@ -130,6 +130,7 @@ export class LiveWebSocketClient {
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private readyTimer: ReturnType<typeof setTimeout> | null = null;
   private ready = false;
 
   connect(config: LiveStartConfig, callbacks: LiveClientCallbacks): void {
@@ -162,6 +163,18 @@ export class LiveWebSocketClient {
         history: this.config.history,
       });
       this.startPingLoop();
+      if (this.readyTimer) clearTimeout(this.readyTimer);
+      this.readyTimer = setTimeout(() => {
+        if (!this.ready && !this.manualClose) {
+          this.callbacks.onError?.(
+            'Gemini Live took too long to respond. Click Retry or close and reopen Aivis Live.',
+            false
+          );
+          try {
+            ws.close();
+          } catch {}
+        }
+      }, 12_000);
     };
 
     ws.onmessage = (event: MessageEvent) => {
@@ -185,6 +198,10 @@ export class LiveWebSocketClient {
 
     ws.onclose = () => {
       this.stopPingLoop();
+      if (this.readyTimer) {
+        clearTimeout(this.readyTimer);
+        this.readyTimer = null;
+      }
       this.ready = false;
 
       if (this.manualClose) {
@@ -210,6 +227,10 @@ export class LiveWebSocketClient {
     switch (msg.type) {
       case 'ready':
         this.ready = true;
+        if (this.readyTimer) {
+          clearTimeout(this.readyTimer);
+          this.readyTimer = null;
+        }
         this.callbacks.onReady?.(msg.model, msg.voice);
         break;
       case 'input_transcript':

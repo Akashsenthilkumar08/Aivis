@@ -1271,7 +1271,9 @@ export const LiveUI: React.FC<LiveUIProps> = ({ isOpen, history = [], onClose })
   const orbScale = 1 + Math.min(0.32, audioLevel * 0.45);
   const stateLabel =
     agentState === 'idle'
-      ? 'Connecting'
+      ? errorMsg
+        ? 'Disconnected'
+        : 'Connecting'
       : agentState === 'listening'
         ? isMuted
           ? 'Muted'
