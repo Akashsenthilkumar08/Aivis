@@ -1,0 +1,12 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+google-genai>=1.0.0
+
+# Optional Windows / Desktop / Browser automation
+pyautogui>=0.9.54; sys_platform == "win32"
+pywinauto>=0.6.8; sys_platform == "win32"
+pywin32>=306; sys_platform == "win32"
+playwright>=1.46.0
+pillow>=10.3.0

@@ -26,6 +26,7 @@ import { LoginPage, type AuthUser } from "./components/auth/LoginPage";
 import { SignUpPage } from "./components/auth/SignUpPage";
 import { SharedChatPage } from "./components/chat/SharedChatPage";
 import { AccountManagementPage } from "./components/accounts/AccountManagementPage";
+import { SuperAgentPage } from "./components/accounts/SuperAgentPage";
 import {
   getStoredUser,
   signOutCurrentUser,
@@ -442,6 +443,8 @@ export function Example() {
         )}
 
         {selectedNav === "accounts" && <AccountManagementPage />}
+
+        {selectedNav === "super-agent" && <SuperAgentPage />}
 
         {selectedNav === "online-ide" && (
           <div className="flex-1 w-full h-full overflow-hidden">

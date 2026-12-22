@@ -17,6 +17,7 @@ import {
   Check,
   Image as ImageIcon,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { ChatSession } from "../../../types/chat";
 
@@ -279,6 +280,13 @@ export function DashboardSidebar({
           active={selected === "accounts"}
           onClick={() => onSelect?.("accounts")}
           title="Account management & agent activity"
+        />
+        <NavItem
+          icon={<Sparkles className="size-4" strokeWidth={1.75} aria-hidden="true" />}
+          label="Super-Agent"
+          active={selected === "super-agent"}
+          onClick={() => onSelect?.("super-agent")}
+          title="25-Specialist Gemini Super-Agent"
         />
       </nav>
 
