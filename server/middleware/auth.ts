@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 
 export interface AuthTokenPayload {
@@ -13,13 +14,22 @@ export interface AuthenticatedRequest extends Request {
   userName?: string;
 }
 
+let cachedFallbackSecret: string | null = null;
+
 function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
   if (secret) return secret;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET environment variable must be configured in production.');
+  if (!cachedFallbackSecret) {
+    if (process.env.NODE_ENV === 'production') {
+      console.warn(
+        '[WARN] JWT_SECRET is not configured in production. Generating an ephemeral secret for this process — set JWT_SECRET in Render Environment so sessions survive restarts.'
+      );
+      cachedFallbackSecret = crypto.randomBytes(32).toString('hex');
+    } else {
+      cachedFallbackSecret = 'aivis-dev-jwt-secret-change-in-env';
+    }
   }
-  return 'aivis-dev-jwt-secret-change-in-env';
+  return cachedFallbackSecret;
 }
 
 export function signAuthToken(payload: AuthTokenPayload): string {
