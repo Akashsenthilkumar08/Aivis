@@ -17,6 +17,63 @@ Most AI chat apps force users into a single model, lack transparent reasoning, f
 
 ---
 
+## Multi-User Account Isolation (Supabase + PostgreSQL RLS + OpenAI)
+
+Every user gets completely separate, database-backed chat history enforced at **both the backend API and PostgreSQL Row Level Security (RLS)** layers:
+
+- **Schema & RLS Policies**: [`supabase/schema.sql`](supabase/schema.sql) defines `public.users`, `public.conversations`, and `public.messages` with `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, and an owner-check trigger preventing cross-account message injection.
+- **Auth Middleware**: [`server/middleware/supabaseAuth.ts`](server/middleware/supabaseAuth.ts) verifies the caller's Bearer JWT on every request (Supabase Auth when configured, or signed local JWT fallback) and attaches a per-request RLS-scoped Supabase client.
+- **Isolated API Routes**:
+  - `GET /api/conversations?q=...` — lists/searches only the authenticated user's conversations
+  - `POST /api/conversations` — creates a conversation bound to `req.userId` (ignores any forged `user_id` in body)
+  - `GET /api/conversations/:id` — returns conversation + messages only if owned by `req.userId` (else `403`)
+  - `PATCH /api/conversations/:id` — renames conversation (owner only)
+  - `DELETE /api/conversations/:id` — deletes conversation & cascades messages (owner only)
+  - `DELETE /api/conversations/:id/messages` — clears messages (owner only)
+  - `POST /api/conversations/:id/messages` — saves messages (owner only)
+  - `POST /api/ai/chat` — server-side OpenAI API integration maintaining per-conversation context (never exposes `OPENAI_API_KEY` to the browser)
+
+### Setup Instructions
+
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
+2. **Configure environment variables**
+   Copy `.env.example` to `.env` and fill in:
+   ```env
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_ANON_KEY=your-supabase-anon-key
+   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+   OPENAI_API_KEY=sk-...
+   OPENAI_MODEL=gpt-4o-mini
+   JWT_SECRET=your-long-random-secret
+   ```
+   > Never prefix `OPENAI_API_KEY` or `SUPABASE_SERVICE_ROLE_KEY` with `VITE_`.
+3. **Run the Supabase schema & RLS policies**
+   Open **Supabase Dashboard → SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**.
+4. **Enable Google OAuth (optional)**
+   In **Supabase Dashboard → Authentication → Providers → Google**, enable Google OAuth and add your app URL (and Vercel production URL) to **Redirect URLs**.
+5. **Run locally**
+   ```bash
+   npm run dev
+   ```
+6. **Run automated account-isolation security tests (Tests 1–7)**
+   ```bash
+   npm run test:isolation
+   ```
+7. **Deploy to Vercel**
+   Push the repo to GitHub, import it in Vercel, add the environment variables from step 2 under **Project Settings → Environment Variables**, and deploy. `vercel.json` builds the Vite frontend (`dist`) and routes `/api/*` to the bundled Express server (`api/index.ts`).
+8. **Deploy to Render**
+   [`render.yaml`](render.yaml) is preconfigured for Render Blueprint deployment with `/api/health` checks, auto-deploy, and all required Supabase/OpenAI/JWT env vars (`JWT_SECRET` auto-generates on first deploy).
+   - Connect the GitHub repo in **Render Dashboard → New → Blueprint** (or update your existing `aivis-chatbot` service).
+   - Under **Environment**, add: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `OPENAI_API_KEY` (and optional `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `HF_TOKEN`).
+   - Trigger **Manual Deploy → Clear build cache & deploy** so Vite rebuilds with `VITE_SUPABASE_*`.
+   - Note: `VITE_*` variables are baked in at build time by Vite; whenever you change them in Render, trigger a new deploy.
+
+---
+
 ## System Architecture
 
 ```mermaid

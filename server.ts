@@ -8,6 +8,12 @@ import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { setupLiveWebSocket } from './server/liveRelay';
 import { runInternetKingSearch } from './server/search/internetKing';
+import authRoutes from './server/routes/auth';
+import chatsRoutes from './server/routes/chats';
+import conversationsRoutes from './server/routes/conversations';
+import memoriesRoutes from './server/routes/memories';
+import openaiChatRoutes from './server/routes/openaiChat';
+import { isSupabaseConfigured } from './server/supabase';
 import multer from 'multer';
 import os from 'os';
 // node-pty is optional — native addon may not be available on cloud runtimes
@@ -46,13 +52,23 @@ if (process.env.GROQ_API_KEY) {
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'ok',
-    hasApiKey: Boolean(process.env.GZD_API_KEY || process.env.GROQ_API_KEY),
+    hasApiKey: Boolean(process.env.OPENAI_API_KEY || process.env.GZD_API_KEY || process.env.GROQ_API_KEY),
+    hasOpenAiKey: Boolean(process.env.OPENAI_API_KEY),
     hasGzdKey: Boolean(process.env.GZD_API_KEY),
     hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    authMode: isSupabaseConfigured() ? 'supabase' : 'local',
+    supabaseConfigured: isSupabaseConfigured(),
     ready: true,
     timestamp: new Date().toISOString(),
   });
 });
+
+// Multi-user Auth, Strictly Isolated Conversations, Memories & OpenAI Chat Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/chats', chatsRoutes);
+app.use('/api/conversations', conversationsRoutes);
+app.use('/api/memories', memoriesRoutes);
+app.use('/api/ai', openaiChatRoutes);
 
 // Hugging Face Text-to-Image endpoint (FLUX.1-schnell / FLUX.1-dev)
 app.post('/api/image/generate', async (req: Request, res: Response) => {

@@ -11,6 +11,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { signInWithSocialProvider, type SocialProvider } from "../../lib/firebase";
+import {
+  signInWithEmail,
+  signInWithGoogleOAuth,
+  exchangeSocialLogin,
+} from "../../lib/authService";
+import { isSupabaseFrontendConfigured } from "../../lib/supabase";
 
 // ============================================================================
 // CUSTOMIZATION
@@ -32,6 +38,7 @@ const PRIMARY_RING =
   "focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20";
 
 export interface AuthUser {
+  id?: string;
   name: string;
   email: string;
 }
@@ -81,7 +88,7 @@ export function LoginPage({ onLogin, onSwitchToSignUp }: LoginPageProps) {
     return Object.keys(nextErrors).length === 0;
   };
 
-  // Backend integration stub: replace the simulated delay with your API call.
+  // Real backend authentication (Supabase Auth when configured, else JWT + SQLite API)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate() || isSubmitting) return;
@@ -89,12 +96,8 @@ export function LoginPage({ onLogin, onSwitchToSignUp }: LoginPageProps) {
     setIsSubmitting(true);
     setErrors({});
     try {
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      const user: AuthUser = {
-        name: deriveNameFromEmail(email.trim()),
-        email: email.trim(),
-      };
-      await onLogin?.(user, rememberMe);
+      const session = await signInWithEmail(email.trim(), password, rememberMe);
+      await onLogin?.(session.user, rememberMe);
     } catch (err: any) {
       setErrors({ form: err?.message || "Sign in failed. Please try again." });
     } finally {
@@ -107,8 +110,13 @@ export function LoginPage({ onLogin, onSwitchToSignUp }: LoginPageProps) {
     setIsSubmitting(true);
     setErrors({});
     try {
-      const user = await signInWithSocialProvider(provider);
-      await onLogin?.(user, rememberMe);
+      if (provider === "google" && isSupabaseFrontendConfigured) {
+        await signInWithGoogleOAuth();
+        return;
+      }
+      const socialUser = await signInWithSocialProvider(provider);
+      const session = await exchangeSocialLogin(socialUser.email, socialUser.name);
+      await onLogin?.(session.user, rememberMe);
     } catch (err: any) {
       setErrors({
         form: err?.message || `${provider} sign-in failed. Please try again.`,

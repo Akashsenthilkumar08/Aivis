@@ -15,6 +15,12 @@ import {
 } from "lucide-react";
 import { LegalModal, type LegalDocType } from "./LegalModal";
 import { signInWithSocialProvider, type SocialProvider } from "../../lib/firebase";
+import {
+  signUpWithEmail,
+  signInWithGoogleOAuth,
+  exchangeSocialLogin,
+} from "../../lib/authService";
+import { isSupabaseFrontendConfigured } from "../../lib/supabase";
 
 // ============================================================================
 // CUSTOMIZATION
@@ -47,7 +53,7 @@ export interface SignUpPageProps {
   /** Called when the user clicks "Sign in" in the footer or after verification. */
   onSwitchToLogin?: () => void;
   /** Called when social sign-up succeeds. */
-  onSocialSignUp?: (user: { name: string; email: string }) => Promise<void> | void;
+  onSocialSignUp?: (user: { id?: string; name: string; email: string }) => Promise<void> | void;
 }
 
 type FieldName = "name" | "email" | "password" | "confirmPassword" | "terms";
@@ -135,12 +141,19 @@ export function SignUpPage({
     setIsSubmitting(true);
     setErrors({});
     try {
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      await onSubmit?.({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-      });
+      if (onSubmit) {
+        await onSubmit({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+      } else {
+        const session = await signUpWithEmail(name.trim(), email.trim(), password);
+        if (session.accessToken) {
+          await onSocialSignUp?.(session.user);
+          return;
+        }
+      }
       setIsSuccess(true);
     } catch (err: any) {
       setErrors({ form: err?.message || "Could not create account. Please try again." });
@@ -154,8 +167,13 @@ export function SignUpPage({
     setIsSubmitting(true);
     setErrors({});
     try {
-      const user = await signInWithSocialProvider(provider);
-      await onSocialSignUp?.(user);
+      if (provider === "google" && isSupabaseFrontendConfigured) {
+        await signInWithGoogleOAuth();
+        return;
+      }
+      const socialUser = await signInWithSocialProvider(provider);
+      const session = await exchangeSocialLogin(socialUser.email, socialUser.name);
+      await onSocialSignUp?.(session.user);
     } catch (err: any) {
       setErrors({
         form: err?.message || `${provider} sign-up failed. Please try again.`,

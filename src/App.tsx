@@ -25,26 +25,20 @@ import { Menu, PanelLeftOpen } from "lucide-react";
 import { LoginPage, type AuthUser } from "./components/auth/LoginPage";
 import { SignUpPage } from "./components/auth/SignUpPage";
 import { SharedChatPage } from "./components/chat/SharedChatPage";
-
-const getSessionsStorageKey = (email?: string | null) =>
-  email ? `nexus_ai_sessions_v2_${email.toLowerCase().trim()}` : "nexus_ai_sessions_v2_guest";
-
-function loadSessionsForEmail(email?: string | null): ChatSession[] {
-  try {
-    const saved = localStorage.getItem(getSessionsStorageKey(email));
-    if (saved !== null) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        return parsed.filter(
-          (s) =>
-            !s.id.startsWith("sample_") &&
-            !(s.id.startsWith("rec_") && (!s.messages || s.messages.length === 0))
-        );
-      }
-    }
-  } catch { }
-  return INITIAL_STARTER_SESSIONS;
-}
+import {
+  getStoredUser,
+  signOutCurrentUser,
+  clearLocalAuthState,
+  getActiveAuthToken,
+} from "./lib/authService";
+import { supabase, isSupabaseFrontendConfigured } from "./lib/supabase";
+import {
+  fetchConversations,
+  createConversation,
+  deleteConversation,
+  renameConversation,
+  fetchConversationWithMessages,
+} from "./lib/conversationsService";
 
 const INITIAL_STARTER_SESSIONS: ChatSession[] = [];
 
@@ -62,31 +56,56 @@ export function Example() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [authView, setAuthView] = useState<"login" | "signup">("login");
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    try {
-      const saved = localStorage.getItem("aivis_user");
-      return saved ? (JSON.parse(saved) as AuthUser) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+  const [sessions, setSessions] = useState<ChatSession[]>(INITIAL_STARTER_SESSIONS);
+  const [activeSessionId, setActiveSessionId] = useState<string>("");
 
-  const handleLogin = useCallback((loggedInUser: AuthUser, rememberMe: boolean) => {
+  const handleLogin = useCallback((loggedInUser: AuthUser, _rememberMe: boolean) => {
+    // Immediately clear any previous user's in-memory chat state before switching accounts
+    setSessions([]);
+    setActiveSessionId("");
     setUser(loggedInUser);
-    try {
-      if (rememberMe) {
-        localStorage.setItem("aivis_user", JSON.stringify(loggedInUser));
-      } else {
-        localStorage.removeItem("aivis_user");
-      }
-    } catch { }
   }, []);
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async () => {
+    // Wipe in-memory chat state synchronously so old messages never linger
+    setSessions([]);
+    setActiveSessionId("");
     setUser(null);
-    try {
-      localStorage.removeItem("aivis_user");
-    } catch { }
+    await signOutCurrentUser();
+  }, []);
+
+  // Keep React auth state synced with Supabase Auth (handles Google OAuth redirects & token refreshes)
+  useEffect(() => {
+    if (!isSupabaseFrontendConfigured || !supabase) return;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session?.user) {
+        setSessions([]);
+        setActiveSessionId("");
+        setUser(null);
+        clearLocalAuthState();
+        return;
+      }
+      const nextUser: AuthUser = {
+        id: session.user.id,
+        email: session.user.email || "",
+        name:
+          (session.user.user_metadata?.name as string) ||
+          (session.user.user_metadata?.full_name as string) ||
+          session.user.email?.split("@")[0] ||
+          "User",
+      };
+      setUser((prev) => {
+        if (prev?.id !== nextUser.id) {
+          setSessions([]);
+          setActiveSessionId("");
+        }
+        return nextUser;
+      });
+    });
+    return () => {
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -109,35 +128,86 @@ export function Example() {
     return () => window.removeEventListener("nexus:open-ide", handleOpenIde);
   }, []);
 
-  const [sessions, setSessions] = useState<ChatSession[]>(() =>
-    loadSessionsForEmail(user?.email)
-  );
-
-  const [activeSessionId, setActiveSessionId] = useState<string>(
-    sessions[0]?.id || ""
-  );
-
-  // Reload isolated chat history whenever the signed-in email changes
+  // Fetch strictly user-isolated conversations from backend whenever the authenticated user changes
   useEffect(() => {
-    const loaded = loadSessionsForEmail(user?.email);
-    setSessions(loaded);
-    setActiveSessionId(loaded[0]?.id || "");
-  }, [user?.email]);
+    if (!user?.id && !user?.email) {
+      setSessions([]);
+      setActiveSessionId("");
+      return;
+    }
 
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getActiveAuthToken();
+        if (!token || cancelled) return;
+        const rows = await fetchConversations();
+        if (cancelled) return;
+        const mapped: ChatSession[] = rows.map((c) => ({
+          id: c.id,
+          title: c.title,
+          messages: [],
+          createdAt: new Date(c.created_at).getTime(),
+          updatedAt: new Date(c.updated_at).getTime(),
+          mode: "direct",
+          activeAgentId: "ai",
+          selectedAgentIds: ["ai"],
+        }));
+        setSessions(mapped);
+        setActiveSessionId(mapped[0]?.id || "");
+      } catch (err) {
+        console.warn("[Auth] Could not load user conversations:", err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.email]);
+
+  // Lazy-load messages for the selected conversation from the isolated backend endpoint
   useEffect(() => {
-    if (!user?.email) return;
-    localStorage.setItem(getSessionsStorageKey(user.email), JSON.stringify(sessions));
-  }, [sessions, user?.email]);
+    if (!user?.id || !activeSessionId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getActiveAuthToken();
+        if (!token || cancelled) return;
+        const { messages } = await fetchConversationWithMessages(activeSessionId);
+        if (cancelled) return;
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === activeSessionId
+              ? {
+                  ...s,
+                  messages: messages.map((m) => ({
+                    id: m.id,
+                    role: m.role === "assistant" ? "agent" : "user",
+                    content: m.content,
+                    timestamp: new Date(m.created_at).getTime(),
+                    agentId: m.role === "assistant" ? "ai" : undefined,
+                    agentName: m.role === "assistant" ? "AI Assistant" : undefined,
+                  })),
+                }
+              : s
+          )
+        );
+      } catch {
+        // Ignore if conversation is local-only or still being created
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, activeSessionId]);
 
   // ── New-Chat guard ────────────────────────────────────────────────────────
   const isCreatingSession = useRef(false);
   const [newSessionBusy, setNewSessionBusy] = useState(false);
 
-  const handleNewSession = useCallback(() => {
-    // 1. Prevent duplicate calls while a creation is already in-flight
+  const handleNewSession = useCallback(async () => {
     if (isCreatingSession.current) return;
 
-    // 2. If the active session is already empty (no user messages), just focus it
     const active = sessions.find((s) => s.id === activeSessionId);
     const hasUserMessages = active?.messages?.some((m) => m.role === "user");
     if (active && !hasUserMessages) {
@@ -145,17 +215,17 @@ export function Example() {
       return;
     }
 
-    // 3. Guard: mark creation in progress
     isCreatingSession.current = true;
     setNewSessionBusy(true);
 
     try {
+      const created = await createConversation("New Chat");
       const newSession: ChatSession = {
-        id: `session_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        title: "New Chat",
+        id: created.id,
+        title: created.title,
         messages: [],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
+        createdAt: new Date(created.created_at).getTime(),
+        updatedAt: new Date(created.updated_at).getTime(),
         mode: "direct",
         activeAgentId: "ai",
         selectedAgentIds: ["ai"],
@@ -163,8 +233,9 @@ export function Example() {
       setSessions((prev) => [newSession, ...prev]);
       setActiveSessionId(newSession.id);
       setSelectedNav("ai-chat");
+    } catch (err) {
+      console.error("[Conversations] Failed to create conversation:", err);
     } finally {
-      // Release guard after a short tick so React batches the state updates first
       setTimeout(() => {
         isCreatingSession.current = false;
         setNewSessionBusy(false);
@@ -186,7 +257,12 @@ export function Example() {
     );
   }
 
-  const handleDeleteSession = (id: string) => {
+  const handleDeleteSession = async (id: string) => {
+    try {
+      await deleteConversation(id);
+    } catch (err) {
+      console.warn("[Conversations] Delete failed:", err);
+    }
     setSessions((prev) => {
       const filtered = prev.filter((s) => s.id !== id);
       if (activeSessionId === id) {
@@ -202,12 +278,17 @@ export function Example() {
     );
   };
 
-  const handleRenameSession = (id: string, newTitle: string) => {
+  const handleRenameSession = async (id: string, newTitle: string) => {
     const trimmed = newTitle.trim();
     if (!trimmed) return;
     setSessions((prev) =>
       prev.map((s) => (s.id === id ? { ...s, title: trimmed } : s))
     );
+    try {
+      await renameConversation(id, trimmed);
+    } catch (err) {
+      console.warn("[Conversations] Rename failed:", err);
+    }
   };
 
   return (
@@ -313,6 +394,7 @@ export function Example() {
         )}
         {selectedNav === "ai-chat" && (
           <MultiAgentChat
+            key={user.id || user.email}
             sessions={sessions}
             setSessions={setSessions}
             activeSessionId={activeSessionId}
