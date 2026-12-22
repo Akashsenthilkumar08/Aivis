@@ -138,14 +138,39 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
-      const model = process.env.GEMINI_AGENT_MODEL?.trim() || 'gemini-2.0-flash';
-      const response = await ai.models.generateContent({
-        model,
-        contents: `You are the AIVIS Master AI Agent orchestrating these specialists: ${chosen
-          .map((c) => c.name)
-          .join(', ')}.\n\nUser Goal: ${goal}\n\nProvide a concise, structured execution plan and deliverable breakdown grouped by specialist.`,
-      });
-      summary = (typeof response?.text === 'string' && response.text.trim()) || summary;
+      const candidates = Array.from(
+        new Set(
+          [
+            process.env.GEMINI_AGENT_MODEL?.trim(),
+            'gemini-3.8-flash',
+            'gemini-2.5-flash',
+          ].filter(Boolean) as string[]
+        )
+      );
+      let lastErr: any = null;
+      let generated = '';
+      for (const model of candidates) {
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: `You are the AIVIS Master AI Agent orchestrating these specialists: ${chosen
+              .map((c) => c.name)
+              .join(', ')}.\n\nUser Goal: ${goal}\n\nProvide a concise, structured execution plan and deliverable breakdown grouped by specialist.`,
+          });
+          const text = typeof response?.text === 'string' ? response.text.trim() : '';
+          if (text) {
+            generated = text;
+            break;
+          }
+        } catch (modelErr: any) {
+          lastErr = modelErr;
+        }
+      }
+      if (generated) {
+        summary = generated;
+      } else if (lastErr) {
+        throw lastErr;
+      }
     } catch (err: any) {
       summary = `Orchestration plan ready (${chosen.map((c) => c.name).join(', ')}). Gemini call returned: ${err?.message || 'error'}`;
     }

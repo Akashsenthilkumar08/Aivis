@@ -100,7 +100,7 @@ async function analyzeWithGemini(
 ): Promise<{ reply: string; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
-  const model = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.0-flash';
+  const model = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.5-flash';
   const ai = new GoogleGenAI({ apiKey });
 
   const response = await ai.models.generateContent({
