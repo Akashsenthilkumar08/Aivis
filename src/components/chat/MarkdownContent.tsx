@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -11,6 +12,114 @@ interface MarkdownContentProps {
   content: string;
   isStreaming?: boolean;
 }
+
+interface HoverCardData {
+  title: string;
+  subtitle: string;
+  href: string;
+  domain: string;
+  favicon: string;
+}
+
+function parseLinkPreview(href?: string, label?: string): HoverCardData | null {
+  if (!href) return null;
+  try {
+    const url = new URL(href);
+    const domain = url.hostname.replace(/^www\./, '');
+    return {
+      title: (label || domain).slice(0, 60),
+      subtitle: url.pathname && url.pathname !== '/' ? `${domain}${url.pathname.slice(0, 48)}` : domain,
+      href,
+      domain,
+      favicon: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const HoverPreviewLink: React.FC<{
+  href?: string;
+  children: React.ReactNode;
+}> = ({ href, children }) => {
+  const [visible, setVisible] = useState(false);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const labelText =
+    typeof children === 'string'
+      ? children
+      : Array.isArray(children)
+        ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
+        : '';
+  const preview = useMemo(() => parseLinkPreview(href, labelText), [href, labelText]);
+
+  const updatePos = useCallback((e: React.MouseEvent) => {
+    const cardW = 280;
+    const cardH = 110;
+    const gap = 16;
+    let x = e.clientX - cardW / 2;
+    let y = e.clientY - cardH - gap;
+    if (x + cardW > window.innerWidth - 16) x = window.innerWidth - cardW - 16;
+    if (x < 16) x = 16;
+    if (y < 16) y = e.clientY + gap;
+    setPos({ x, y });
+  }, []);
+
+  return (
+    <>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onMouseEnter={(e) => {
+          if (!preview) return;
+          setVisible(true);
+          updatePos(e);
+        }}
+        onMouseMove={(e) => {
+          if (visible) updatePos(e);
+        }}
+        onMouseLeave={() => setVisible(false)}
+        className="group/hlink relative inline-flex items-center gap-0.5 font-semibold text-[var(--text)] transition-colors duration-200"
+      >
+        <span>{children}</span>
+        <ExternalLink className="size-3 opacity-60 shrink-0 group-hover/hlink:opacity-100 transition-opacity" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 -bottom-[2px] h-[2px] w-0 transition-[width] duration-300 ease-out group-hover/hlink:w-full"
+          style={{
+            background: 'linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb)',
+          }}
+        />
+      </a>
+      {visible &&
+        preview &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed z-[1000] w-[280px] rounded-2xl border border-white/10 bg-[#1a1a1a]/95 p-2.5 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8),0_0_40px_rgba(255,107,107,0.08)] backdrop-blur-md transition-opacity duration-150"
+            style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+          >
+            <div className="flex items-center gap-2.5 rounded-xl bg-black/30 p-2.5">
+              <img
+                src={preview.favicon}
+                alt={preview.domain}
+                className="size-9 rounded-lg bg-white/10 p-1 object-contain shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-semibold text-white">
+                  {preview.title}
+                </div>
+                <div className="truncate text-[11px] text-zinc-400">
+                  {preview.subtitle}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 
 const EMOJI_REGEX = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
 
@@ -241,7 +350,9 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
           ),
           em: ({ children }) => <em className="italic text-[var(--text)]">{children}</em>,
           strong: ({ children }) => (
-            <strong className="font-semibold text-[var(--text)]">{children}</strong>
+            <strong className="font-semibold text-[var(--text)] relative inline-block cursor-default hover:after:w-full after:content-[''] after:absolute after:left-0 after:-bottom-[1px] after:h-[1.5px] after:w-0 after:transition-[width] after:duration-300 after:bg-gradient-to-r after:from-[#ff6b6b] after:via-[#feca57] after:to-[#48dbfb]">
+              {children}
+            </strong>
           ),
           hr: () => null,
           blockquote: ({ children }) => (
@@ -261,15 +372,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
           ),
           li: ({ children }) => <li className="leading-[1.7]">{children}</li>,
           a: ({ href, children }) => (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 font-medium text-[var(--text)] underline decoration-[var(--border-strong)] underline-offset-2 hover:decoration-[var(--text)]"
-            >
-              <span>{children}</span>
-              <ExternalLink className="size-3 opacity-70 shrink-0" />
-            </a>
+            <HoverPreviewLink href={href}>{children}</HoverPreviewLink>
           ),
           table: ({ children }) => (
             <div className="my-3 w-full overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]/40">
