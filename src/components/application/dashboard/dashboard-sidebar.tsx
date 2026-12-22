@@ -281,13 +281,6 @@ export function DashboardSidebar({
           onClick={() => onSelect?.("accounts")}
           title="Account management & agent activity"
         />
-        <NavItem
-          icon={<Sparkles className="size-4" strokeWidth={1.75} aria-hidden="true" />}
-          label="Super-Agent"
-          active={selected === "super-agent"}
-          onClick={() => onSelect?.("super-agent")}
-          title="25-Specialist Gemini Super-Agent"
-        />
       </nav>
 
       {/* Scrollable Sections: PROJECTS & RECENTS */}

@@ -15,7 +15,6 @@ import memoriesRoutes from './server/routes/memories';
 import openaiChatRoutes from './server/routes/openaiChat';
 import visionRoutes from './server/routes/vision';
 import accountManagementRoutes from './server/routes/accountManagement';
-import superAgentRoutes from './server/routes/superAgent';
 import { isSupabaseConfigured } from './server/supabase';
 import multer from 'multer';
 import os from 'os';
@@ -76,7 +75,6 @@ app.use('/api/memories', memoriesRoutes);
 app.use('/api/ai', openaiChatRoutes);
 app.use('/api/vision', visionRoutes);
 app.use('/api/accounts', accountManagementRoutes);
-app.use('/api/superagent', superAgentRoutes);
 
 // Hugging Face Text-to-Image endpoint (FLUX.1-schnell / FLUX.1-dev)
 app.post('/api/image/generate', async (req: Request, res: Response) => {
