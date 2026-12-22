@@ -100,27 +100,43 @@ async function analyzeWithGemini(
 ): Promise<{ reply: string; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
-  const model = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.5-flash';
   const ai = new GoogleGenAI({ apiKey });
+  const candidates = Array.from(
+    new Set(
+      [
+        process.env.GEMINI_VISION_MODEL?.trim(),
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash',
+      ].filter(Boolean) as string[]
+    )
+  );
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: prompt },
-          ...images.map((img) => ({
-            inlineData: { mimeType: img.mimeType, data: img.base64 },
-          })),
+  let lastErr: any = null;
+  for (const model of candidates) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: prompt },
+              ...images.map((img) => ({
+                inlineData: { mimeType: img.mimeType, data: img.base64 },
+              })),
+            ],
+          },
         ],
-      },
-    ],
-  });
-
-  const reply = typeof response?.text === 'string' ? response.text.trim() : '';
-  if (!reply) throw new Error('Gemini Vision returned an empty response.');
-  return { reply, model };
+      });
+      const reply = typeof response?.text === 'string' ? response.text.trim() : '';
+      if (reply) return { reply, model };
+    } catch (err: any) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Gemini Vision returned an empty response.');
 }
 
 async function analyzeWithGroqVision(

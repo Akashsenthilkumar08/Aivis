@@ -30,13 +30,13 @@ class Settings:
     # Google Gemini API (server-side ONLY — no Ollama, no OpenAI)
     gemini_api_key: str = field(default_factory=lambda: os.environ.get("GEMINI_API_KEY", "").strip())
     gemini_default_model: str = field(
-        default_factory=lambda: os.environ.get("GEMINI_AGENT_MODEL", "gemini-2.5-flash").strip()
+        default_factory=lambda: os.environ.get("GEMINI_AGENT_MODEL", "gemini-3.5-flash-lite").strip()
     )
     gemini_reasoning_model: str = field(
         default_factory=lambda: os.environ.get("GEMINI_REASONING_MODEL", "gemini-2.5-pro").strip()
     )
     gemini_vision_model: str = field(
-        default_factory=lambda: os.environ.get("GEMINI_VISION_MODEL", "gemini-2.5-flash").strip()
+        default_factory=lambda: os.environ.get("GEMINI_VISION_MODEL", "gemini-3.5-flash-lite").strip()
     )
 
     # Storage & Workspaces

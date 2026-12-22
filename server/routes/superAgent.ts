@@ -64,7 +64,7 @@ router.get('/status', (_req: IsolatedRequest, res: Response) => {
   return res.json({
     app: 'AIVIS Universal Super-Agent',
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    geminiModel: process.env.GEMINI_AGENT_MODEL?.trim() || 'gemini-2.5-flash',
+    geminiModel: process.env.GEMINI_AGENT_MODEL?.trim() || 'gemini-3.5-flash-lite',
     specialistCount: SPECIALISTS.length,
     emergencyStopped,
   });
@@ -133,39 +133,93 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   let summary = `Assigned ${chosen.map((c) => c.name).join(', ')} to goal.`;
+  let usedModel: string | null = null;
   const results: Array<{ agentId: string; agentName: string; status: string; output: string }> = [];
 
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
+      const prompt = `You are the AIVIS Master AI Agent orchestrating these specialists: ${chosen
+        .map((c) => c.name)
+        .join(', ')}.\n\nUser Goal: ${goal}\n\nProvide a concise, structured execution plan and deliverable breakdown grouped by specialist.`;
+
       const candidates = Array.from(
         new Set(
           [
             process.env.GEMINI_AGENT_MODEL?.trim(),
+            'gemini-3.5-flash-lite',
             'gemini-3.8-flash',
+            'gemini-2.5-flash-lite',
             'gemini-2.5-flash',
           ].filter(Boolean) as string[]
         )
       );
+
       let lastErr: any = null;
       let generated = '';
+
       for (const model of candidates) {
         try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: `You are the AIVIS Master AI Agent orchestrating these specialists: ${chosen
-              .map((c) => c.name)
-              .join(', ')}.\n\nUser Goal: ${goal}\n\nProvide a concise, structured execution plan and deliverable breakdown grouped by specialist.`,
-          });
+          const response = await ai.models.generateContent({ model, contents: prompt });
           const text = typeof response?.text === 'string' ? response.text.trim() : '';
           if (text) {
             generated = text;
+            usedModel = model;
             break;
           }
         } catch (modelErr: any) {
           lastErr = modelErr;
         }
       }
+
+      // Dynamic fallback: discover an available Gemini model from the API key if hardcoded names are retired
+      if (!generated) {
+        try {
+          const listResp = await ai.models.list();
+          const discovered: string[] = [];
+          for await (const m of listResp) {
+            const name = (m?.name || '').replace(/^models\//, '');
+            const methods: string[] = Array.isArray((m as any)?.supportedActions)
+              ? (m as any).supportedActions
+              : [];
+            if (
+              name.startsWith('gemini') &&
+              !name.includes('embedding') &&
+              !name.includes('imagen') &&
+              !name.includes('veo') &&
+              !name.includes('tts') &&
+              !name.includes('audio') &&
+              !candidates.includes(name) &&
+              (methods.length === 0 || methods.includes('generateContent'))
+            ) {
+              discovered.push(name);
+            }
+          }
+          // Prefer flash-lite / flash models
+          discovered.sort((a, b) => {
+            const score = (n: string) =>
+              (n.includes('flash-lite') ? 0 : n.includes('flash') ? 1 : 2) +
+              (n.includes('preview') || n.includes('exp') ? 3 : 0);
+            return score(a) - score(b);
+          });
+          for (const model of discovered.slice(0, 4)) {
+            try {
+              const response = await ai.models.generateContent({ model, contents: prompt });
+              const text = typeof response?.text === 'string' ? response.text.trim() : '';
+              if (text) {
+                generated = text;
+                usedModel = model;
+                break;
+              }
+            } catch (modelErr: any) {
+              lastErr = modelErr;
+            }
+          }
+        } catch {
+          // ignore list error and fall back to lastErr
+        }
+      }
+
       if (generated) {
         summary = generated;
       } else if (lastErr) {
@@ -205,6 +259,7 @@ router.post('/execute', async (req: IsolatedRequest, res: Response) => {
     taskId,
     status: 'completed',
     goal,
+    model: usedModel,
     summary,
     plannedAgents: chosen.map((c) => ({ id: c.id, name: c.name, domain: c.domain })),
     results,
