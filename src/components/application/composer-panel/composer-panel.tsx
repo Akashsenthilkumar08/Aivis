@@ -563,19 +563,6 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
                   </button>
                 )}
 
-                {onOpenGoLive && (
-                  <button
-                    type="button"
-                    onClick={onOpenGoLive}
-                    aria-label="Go Live"
-                    title="Go Live (Gemini Live real-time voice & vision)"
-                    className="flex h-8 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors duration-150 cursor-pointer"
-                  >
-                    <Radio className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Live</span>
-                  </button>
-                )}
-
                 {isLoading ? (
                   <button
                     type="button"
@@ -785,19 +772,6 @@ export const ComposerPanel: React.FC<ComposerPanelProps> = ({
                 <Mic className="size-4" aria-hidden="true" />
               )}
             </button>
-
-            {onOpenGoLive && (
-              <button
-                type="button"
-                onClick={onOpenGoLive}
-                aria-label="Go Live"
-                title="Go Live (Gemini Live real-time voice & vision)"
-                className="flex h-8 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors duration-150 cursor-pointer"
-              >
-                <Radio className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
-                <span className="hidden sm:inline">Live</span>
-              </button>
-            )}
 
             {isLoading && !hasContent ? (
               <button

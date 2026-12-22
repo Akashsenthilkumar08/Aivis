@@ -1,6 +1,7 @@
 
 import { ShareButton } from "../../chat/ShareButton";
 import { ShareModal } from "../../chat/ShareModal";
+import { RainbowButtonProjection } from "../../ui/rainbow-button-projection";
 
 // ==========================================
 // ASSISTANT SUGGESTIONS API (Quick Start & Welcome)
@@ -1953,11 +1954,19 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
     <div className="flex flex-1 flex-col h-full min-w-0 bg-[var(--bg)] relative text-[var(--text)]">
       <div className="relative w-full shrink-0">
         <DynamicNotch controlled active={notchActive} state={notchState} />
-        <ShareButton
-          visible={displayableMessages.length > 0}
-          onClick={() => setShareOpen(true)}
-          className="absolute right-4 top-2.5 z-30"
-        />
+        <div className="absolute right-4 top-2.5 z-30 flex items-center gap-2">
+          <ShareButton
+            visible={displayableMessages.length > 0}
+            onClick={() => setShareOpen(true)}
+          />
+          <div className="h-[34px] w-[116px] flex items-center justify-end overflow-visible">
+            <RainbowButtonProjection
+              active={goLiveOpen}
+              onActivate={() => setGoLiveOpen(true)}
+              className="scale-[0.65] origin-right shrink-0"
+            />
+          </div>
+        </div>
       </div>
       {displayableMessages.length === 0 ? (
         /* Welcome Screen: Ink & Signal canvas + time-aware Bricolage greeting + input + 4 rotating pills */
