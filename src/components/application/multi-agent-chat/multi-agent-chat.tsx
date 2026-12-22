@@ -70,6 +70,10 @@ import {
 import { ComposerPanel, PermissionMode, ReasoningEffort } from '../composer-panel/composer-panel';
 import { MODEL_STORAGE_KEY, recordRecentModelId } from '../composer-panel/model-selector';
 import { callBrowserOllamaChat } from '../../../lib/localOllama';
+import {
+  createConversation,
+  saveConversationMessages,
+} from '../../../lib/conversationsService';
 import type { ModelInfo, UsageTier, UsageTierStatus } from '../../../types/models';
 import { ChapterScrubber, type Chapter } from '../../ui/chapter-scrubber';
 import { WelcomeCanvas } from '../welcome-canvas';
@@ -90,17 +94,10 @@ import {
   X,
 } from 'lucide-react';
 
-function getAivisUserId(): string {
-  try {
-    let uid = localStorage.getItem('aivis_user_id');
-    if (!uid) {
-      uid = `u_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      localStorage.setItem('aivis_user_id', uid);
-    }
-    return uid;
-  } catch {
-    return 'u_default';
-  }
+function getAivisUserId(user?: { id?: string; email?: string } | null): string {
+  if (user?.id) return user.id;
+  if (user?.email) return user.email.toLowerCase().trim();
+  return '';
 }
 
 function formatPopupReset(resetAt?: number): string | null {
@@ -113,7 +110,6 @@ function formatPopupReset(resetAt?: number): string | null {
   return `${Math.max(1, mins)}m`;
 }
 
-const STORAGE_KEY_SESSIONS = 'nexus_ai_sessions_v2';
 const STORAGE_KEY_AGENTS = 'nexus_multiagent_agents_v1';
 
 import { isCasualGreetingOrSimpleMessage, getTopicRealWebSources } from '../../../utils/query-classifier';
@@ -272,38 +268,10 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
     localStorage.setItem(STORAGE_KEY_AGENTS, JSON.stringify(agents));
   }, [agents]);
 
-  // State: Sessions (fallback to internal if not provided via props)
-  const [internalSessions, setInternalSessions] = useState<ChatSession[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SESSIONS);
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.filter(
-            (s) =>
-              !s.id.startsWith("sample_") &&
-              !(s.id.startsWith("rec_") && (!s.messages || s.messages.length === 0))
-          );
-        }
-      }
-    } catch {}
+  // State: Sessions (strictly empty until authenticated user's DB conversations are loaded by App.tsx)
+  const [internalSessions, setInternalSessions] = useState<ChatSession[]>([]);
 
-    const initialSession: ChatSession = {
-      id: `session_${Date.now()}`,
-      title: 'New Chat',
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      mode: 'direct',
-      activeAgentId: 'ai',
-      selectedAgentIds: ['ai'],
-    };
-    return [initialSession];
-  });
-
-  const [internalActiveSessionId, setInternalActiveSessionId] = useState<string>(
-    internalSessions[0]?.id || ''
-  );
+  const [internalActiveSessionId, setInternalActiveSessionId] = useState<string>('');
 
   const sessions = propSessions ?? internalSessions;
   const setSessions = propSetSessions ?? setInternalSessions;
@@ -311,12 +279,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
   const setActiveSessionId = propSetActiveSessionId ?? setInternalActiveSessionId;
 
   const activeSession =
-    sessions.find((s) => s.id === activeSessionId) || sessions[0];
-
-  // Save sessions to storage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_SESSIONS, JSON.stringify(sessions));
-  }, [sessions]);
+    activeSessionId ? sessions.find((s) => s.id === activeSessionId) : undefined;
 
   // Mode and active agent
   const mode = activeSession?.mode || 'roundtable';
@@ -424,7 +387,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
     (async () => {
       try {
         const res = await fetch('/api/usage', {
-          headers: { 'x-aivis-user': getAivisUserId() },
+          headers: { 'x-aivis-user': getAivisUserId(user) },
         });
         if (!res.ok || cancelled) return;
         const data = await res.json();
@@ -988,7 +951,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-aivis-user': getAivisUserId(),
+          'x-aivis-user': getAivisUserId(user),
         },
         body: JSON.stringify({
           agent,
@@ -1218,7 +1181,15 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
     let targetSessionId = resolvedSession?.id;
 
     if (!targetSessionId) {
-      targetSessionId = `session_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        const created = await createConversation(newTitle);
+        targetSessionId = created.id;
+      } catch (err) {
+        console.error('[Conversations] Failed to create DB conversation:', err);
+        isProcessingRef.current = false;
+        setIsProcessing(false);
+        return;
+      }
       const newSession: ChatSession = {
         id: targetSessionId,
         title: newTitle,
@@ -1286,7 +1257,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-aivis-user': getAivisUserId(),
+          'x-aivis-user': getAivisUserId(user),
         },
         body: JSON.stringify({
           agent: {
@@ -1512,6 +1483,17 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         messages: [...updatedMessages, aiMessage],
         updatedAt: Date.now(),
       }));
+
+      // Persist user message + assistant reply to the authenticated user's isolated DB records
+      if (targetSessionId && (displayContent || content)) {
+        saveConversationMessages(targetSessionId, {
+          userMessage: displayContent,
+          assistantMessage: content || undefined,
+          title: newTitle,
+        }).catch((saveErr) => {
+          console.warn('[Conversations] Could not persist messages:', saveErr);
+        });
+      }
 
       // Auto-fallback to local Ollama model when cloud model fails (if enabled)
       const localFallbackModel = availableModels.find((m) => m.source === 'ollama');
@@ -1778,7 +1760,7 @@ export const MultiAgentChat: React.FC<MultiAgentChatProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-aivis-user': getAivisUserId(),
+          'x-aivis-user': getAivisUserId(user),
         },
         body: JSON.stringify({
           agent: { id: 'ai', name: 'AI Assistant', role: 'AI Assistant' },

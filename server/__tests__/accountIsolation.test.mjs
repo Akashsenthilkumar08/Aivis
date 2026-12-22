@@ -251,6 +251,43 @@ try {
     assert.equal(clientState.activeMessages.length, 0);
   });
 
+  // Test A–E (Exact bug-fix regression verification)
+  await test('Test B/D: User B creates 2 conversations; User A sees only A(3) and User B sees only B(2)', async () => {
+    const existingB = (await req('GET', '/api/conversations', { token: tokenB })).data.conversations;
+    assert.equal(existingB.length, 1);
+
+    const b1 = await req('POST', '/api/conversations', { token: tokenB, body: { title: 'B Chat 1' } });
+    const b2 = await req('POST', '/api/conversations', { token: tokenB, body: { title: 'B Chat 2' } });
+    assert.equal(b1.status, 201);
+    assert.equal(b2.status, 201);
+    const bIds = [existingB[0].id, b1.data.conversation.id, b2.data.conversation.id].sort();
+
+    // Test C: Re-login User A -> ONLY A's 3 conversations
+    const reloginA = await req('POST', '/api/auth/login', {
+      body: { email: USER_A.email, password: USER_A.password },
+    });
+    assert.equal(reloginA.status, 200);
+    const listA = await req('GET', '/api/conversations', { token: reloginA.data.token });
+    assert.equal(listA.status, 200);
+    assert.deepEqual(listA.data.conversations.map((c) => c.id).sort(), [...userAConvIds].sort());
+
+    // Test D: Re-login User B -> ONLY B's conversations (zero overlap with A)
+    const reloginB = await req('POST', '/api/auth/login', {
+      body: { email: USER_B.email, password: USER_B.password },
+    });
+    assert.equal(reloginB.status, 200);
+    const listB = await req('GET', '/api/conversations', { token: reloginB.data.token });
+    assert.equal(listB.status, 200);
+    assert.deepEqual(listB.data.conversations.map((c) => c.id).sort(), bIds);
+    assert.ok(listB.data.conversations.every((c) => !userAConvIds.includes(c.id)));
+
+    // Test E: Cross-account access rejected by backend
+    const crossRead = await req('GET', `/api/conversations/${userAConvIds[0]}`, {
+      token: reloginB.data.token,
+    });
+    assert.equal(crossRead.status, 403);
+  });
+
   console.log(`\nAll ${passed} account-isolation security tests passed!`);
 } finally {
   server.close();

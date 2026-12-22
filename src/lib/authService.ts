@@ -41,6 +41,7 @@ function persistSession(session: AuthSessionResult, rememberMe: boolean) {
     // Always wipe both storages before writing the new user's session to prevent stale overlap
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem('aivis_user_id');
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(USER_STORAGE_KEY);
 
@@ -60,6 +61,7 @@ export function clearLocalAuthState(): void {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem('aivis_user_id');
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(USER_STORAGE_KEY);
 
